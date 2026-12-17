@@ -1,4 +1,5 @@
-import { champions, items, towns } from "../src/shared/catalog.ts"
+import { champions, items, LOCK_KMH, towns } from "../src/shared/catalog.ts"
+import { PREVIEW_KMH, safetyLocked } from "../src/shared/safety.ts"
 import { nearestPlace, searchPlacesLocal } from "../server/places.ts"
 import { counter } from "../src/shared/army.ts"
 import { usualLimit } from "../src/shared/limits.ts"
@@ -40,6 +41,13 @@ export async function runWorld() {
   assert(usualLimit("County Road 31").kmh === 80, "county limit")
   assert(usualLimit("Queen Street").kmh === 50, "street limit")
   assert(usualLimit("Highway 417").kmh === 100, "highway limit")
+  assert(LOCK_KMH === 15, "walking gate")
+  assert(PREVIEW_KMH <= usualLimit("Queen Street").kmh, "preview stays under the town limit")
+  assert(safetyLocked({ deviceKmh: 16, passengerConfirmed: false, previewing: false }), "drive locks the game")
+  assert(!safetyLocked({ deviceKmh: 16, passengerConfirmed: true, previewing: false }), "confirmed passenger can play")
+  assert(safetyLocked({ deviceKmh: 0, passengerConfirmed: true, previewing: true }), "preview stays navigation")
+  assert(!safetyLocked({ deviceKmh: 15, passengerConfirmed: false, previewing: false }), "walking pace stays open")
+  assert(!safetyLocked({ deviceKmh: 0, passengerConfirmed: false, previewing: false }), "parked stays open")
   assert(counter("infantry", "cavalry") > 1, "spears hold riders")
   assert(counter("cavalry", "archer") > 1, "riders catch bows")
   assert(counter("archer", "infantry") > 1, "bows thin spears")
@@ -197,15 +205,17 @@ export async function runWorld() {
   road.choose(rider.playerId!, { faction: "viking", startTownId: "chesterville" })
   const home = road.privateYou(rider.playerId!)!
   const steps = road.setPos(rider.playerId!, { lat: home.lat + 0.03, lng: home.lng, heading: 10, speed: 80 })
-  assert(steps.some((e) => e.text.includes("Adventure")), "adventure starts")
-  let told = false
-  let lat = home.lat
+  assert(!steps.some((e) => /hands on the wheel|you are over|adventure/i.test(e.text)), "no driving adventure")
+  assert(!steps.some((e) => e.result), "no battle while moving")
+  let lat = home.lat + 0.03
   for (let i = 0; i < 12; i++) {
     lat += 0.01
     const ev = road.setPos(rider.playerId!, { lat, lng: home.lng, heading: 10, speed: 80 })
-    if (ev.some((e) => /ambush|beast|treasure|war band|mead|home/i.test(e.text))) told = true
+    assert(!ev.some((e) => e.result), "still no battle while moving")
+    assert(!ev.some((e) => /hands on the wheel|you are over/i.test(e.text)), "no speeding copy")
   }
-  assert(told, "road encounter")
+  const parked = road.setPos(rider.playerId!, { lat, lng: home.lng, heading: 10, speed: 0 })
+  assert(parked.some((e) => /parked|ambush|beast|treasure|war band|mead|home/i.test(e.text)), "tale waits until parked")
 
   console.log("world tests passed")
 }

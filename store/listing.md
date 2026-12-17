@@ -2,15 +2,15 @@
 
 Name: Nash's Viking Chronicles
 
-Subtitle (30 characters max): Drive, or play from the hall
+Subtitle (30 characters max): Play when parked. Navigate.
 
 ## Description
 
-Nash's Viking Chronicles is a free strategy game set on the real roads of Canada and the United States. Found a hall in your own town. Raise Vikings or Grogs. Send a war band down the road, or get in the car and let the map become the saga.
+Nash's Viking Chronicles is a free strategy game set on the real roads of Canada and the United States. Found a hall in your own town. Raise Vikings or Grogs. Send a war band down the road, or follow a turn-by-turn route and play when you arrive.
 
 You do not have to drive. From the couch you can build the village, train the army, open the shop, and read the saga. From the map, send a war band, a longship, or a raven to a real town. The march takes time based on distance, and the game speaks when they leave and when they arrive. If you never share your location, search for a town and play there. Chesterville, Ontario, is the saga's home if you want it.
 
-Driving is a bonus, not a requirement. When the phone is moving, Adventure Mode speaks the road: ambushes, beasts, treasure, rival bands, and mead halls. What you win comes home to the village. Standing in a town yourself pays more than sending a company. Voice commands work with “Hey Valhalla,” so a passenger, or a parked player, can give orders. Above a walking pace the small menus lock. That is on purpose.
+Navigation is hands-free. While the phone is moving above a walking pace, the game locks. The screen shows turn-by-turn directions and small road-report icons only. Battles, the shop, and the game counters stay hidden. They open when the car is stopped, or after a passenger confirms on a full-screen prompt: “Do not play while driving. Are you a passenger?” A driver is asked to stay in safe navigation. Nothing in the app rewards speeding, and a desk preview is labeled as a stationary preview.
 
 Two players on the same server share one map. Invite a friend with a link. Their hall shows up, and you can siege it or raid it. Towns change hands. The battle cuts away from the map onto a field of fighters, then comes back.
 
@@ -39,8 +39,8 @@ Answer the questionnaire like this.
 
 Data linked to the user (the warrior name and device token, not the Apple ID):
 
-- Location: precise location, used for the map, founding a hall, and Adventure Mode while driving. Not used for tracking. Not used for advertising.
-- Audio data: microphone, used on device to hear “Hey Valhalla.” Not stored as a recording on our server.
+- Location: precise location, used for the map, founding a hall, and turn-by-turn navigation. Not used for tracking. Not used for advertising. Gameplay locks while the device is moving.
+- Audio data: microphone, used on device for hands-free navigation. Not stored as a recording on our server.
 - User ID: a random device token so the hall can be saved and restored. Not used for tracking.
 - Gameplay content: name, army, towns, and optional Nash Points balance, stored on the game server so the saga continues.
 - Purchases: handled by Apple. We store the transaction id so a pack is not granted twice. We do not receive a card number.
@@ -57,7 +57,7 @@ The game is playable with no car and no purchase.
 2. Take any name. Swear to the Nash clan or the Grogs.
 3. If location was denied, search “Chesterville” and found the hall there. A longhouse and a few warriors are already yours.
 4. Open Village to build. Open the map, tap a nearby town, and send a war band. You do not need to move the phone. The fight, when it starts, leaves the map and plays on a field, then returns.
-5. Driving is optional. A moving phone switches to Adventure Mode and speaks encounters. Please do not review this while driving.
+5. Do not review this while driving. If the phone is moving, the game locks to turn-by-turn navigation. Battles and the shop open only when stopped, or after the full-screen passenger confirmation. A stationary preview of a route is labeled “Stationary preview” and does not show a speed above the usual limit.
 6. The website shop at the same game is a free placeholder and charges nothing. This iOS build sells optional consumable Nash Points through StoreKit. Product ids: com.nash.vikingchronicles.points.500, points.1000, points.2800, points.5000, points.13500. Gameplay does not require them. A sandbox Apple ID can buy a pack. The points appear on the hoard.
 7. Privacy policy: https://nash-viking-chronicles.onrender.com/privacy
 8. Support: https://nash-viking-chronicles.onrender.com/support

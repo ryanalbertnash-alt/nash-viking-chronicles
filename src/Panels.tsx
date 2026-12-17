@@ -61,7 +61,7 @@ export function TownPanel({ town, you, world, send, onClose, onStance, near }: {
         {same && !near && <Button variant="secondary" onClick={() => send({ t: "do", action: "march", kind: "warband", townId: town.id })}>Send for {town.guardianName?.split(" ")[0]}</Button>}
         {mine && near && <Button variant="outline" onClick={() => send({ t: "do", action: "rest" })}>Rest</Button>}
       </div>
-      <p className="fine">{near ? "You are here. The sack is double, and the town falls now." : `Worth about ${TOWN_POWER[town.kind].wealth} gold. A march takes time. Driving here pays double.`} Say “claim town”, “attack”, or “recruit”.</p>
+      <p className="fine">{near ? "You are here and stopped. The town can be claimed now." : `Worth about ${TOWN_POWER[town.kind].wealth} gold. A march takes time. Park in the town to claim it yourself.`} Say “claim town”, “attack”, or “recruit” when you are parked.</p>
       {held && <p className="fine">{town.ownerName}'s army: {world.players.find((p) => p.id === town.ownerId)?.army ?? "a levy"}.</p>}
       <p className="fine">{world.saga[0]?.text}</p>
     </Sheet>
@@ -365,7 +365,7 @@ export function RoadsPanel({
           <h3>{hit.name}</h3>
         </button>
       ))}
-      <p className="fine">Saga drive follows real roads through Stormont, Dundas, Glengarry, and Ottawa. The clock runs faster than the speedometer so a desk can reach the next town.</p>
+      <p className="fine">Stationary preview follows a real road while this phone stays put. It is not a live drive, it stays under the usual speed limit, and battles stay locked until you end the preview.</p>
       {driveRoutes.map((r) => (
         <button key={r.id} className="card" onClick={() => onRoute(r.id)} style={{ textAlign: "left" }}>
           <h3>{r.name} {routeId === r.id ? "· on this road" : ""}</h3>
@@ -373,12 +373,12 @@ export function RoadsPanel({
         </button>
       ))}
       <div className="row">
-        {[4, 10, 24].map((n) => (
-          <Button key={n} size="sm" variant={scale === n ? "default" : "outline"} onClick={() => onScale(n)}>{n}× saga time</Button>
+        {[{ n: 4, label: "Gentle" }, { n: 10, label: "Steady" }, { n: 24, label: "Swift" }].map((pace) => (
+          <Button key={pace.n} size="sm" variant={scale === pace.n ? "default" : "outline"} onClick={() => onScale(pace.n)}>{pace.label} preview</Button>
         ))}
       </div>
       <div className="row">
-        <Button onClick={onRide}>Ride this road</Button>
+        <Button onClick={onRide}>Preview this road</Button>
         <Button variant="secondary" onClick={onGps}>{gps ? "GPS is live" : "Use this phone's GPS"}</Button>
       </div>
     </Sheet>

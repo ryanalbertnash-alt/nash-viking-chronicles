@@ -395,7 +395,7 @@ select.arm { width: 100%; min-height: 40px; font-size: 16px; background: #120e0b
   text-align: center;
   font-size: 9px;
 }
-.pin .mark, .post-mark .mark { width: 18px; height: 18px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.75)); }
+.pin .mark, .post-mark .mark { width: 16px; height: 16px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.75)); }
 .pin.report .count, .pin.cluster .label, .hall-mark.cluster .label { display: block; min-width: 14px; text-align: center; }
 .map-drive .pin .mark { width: 14px; height: 14px; }
 .map-drive .pin .dot, .map-drive .hall-mark .dot { width: 6px; height: 6px; }
@@ -407,8 +407,15 @@ select.arm { width: 100%; min-height: 40px; font-size: 16px; background: #120e0b
 .map-drive .pin .label,
 .map-drive .post-mark .label,
 .map-drive .mount-token .label { display: none; }
-.map-drive .pin.cluster .label,
-.map-drive .hall-mark.cluster .label { display: block; }
+.map-wrap.map-glance .label,
+.map-wrap.map-glance .count { display: none !important; }
+.map-wrap.map-glance .pin .mark,
+.map-wrap.map-glance .post-mark .mark { width: 14px; height: 14px; }
+.map-wrap.map-glance .pin .dot,
+.map-wrap.map-glance .hall-mark .dot { width: 6px; height: 6px; }
+.map-wrap.map-glance .hall-mark img,
+.map-wrap.map-glance .ship-mark img { width: 12px; height: 12px; }
+.map-wrap.map-glance .mount-token { width: 16px; }
 .slim-drive { padding-top: calc(6px + env(safe-area-inset-top)); }
 .drive-turn { margin: 8px 10px 0; }
 .eta-row, .change-dest {
@@ -433,7 +440,24 @@ select.arm { width: 100%; min-height: 40px; font-size: 16px; background: #120e0b
 .mark-choice img { width: 36px; height: 36px; flex: none; }
 .mark-choice small, .mark-hero + p .fine { display: block; color: #e2c07a; font-size: 12px; }
 .mark-hero { width: 72px; height: 72px; }
-.over-limit strong { color: #e07060; }
+.safety-lock { margin: 8px 10px 0; border-color: #e2c07a; line-height: 1.35; }
+.safety-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: #0c0a08;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: calc(28px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+  pointer-events: auto;
+}
+.safety-modal-copy { margin-bottom: auto; padding-top: 14vh; }
+.safety-modal h2 { font-family: Cinzel, Palatino, serif; font-size: 32px; line-height: 1.15; margin: 8px 0 12px; }
+.safety-modal p { font-size: 18px; line-height: 1.45; margin: 0; }
+.safety-modal button { width: 100%; min-height: 56px; font-size: 18px; }
 .volume { width: 72px; accent-color: var(--gold); }
 .puck { width: 28px; height: 28px; display: grid; place-items: center; }
 .puck i {
@@ -444,7 +468,7 @@ select.arm { width: 100%; min-height: 40px; font-size: 16px; background: #120e0b
   filter: drop-shadow(0 2px 2px rgba(0,0,0,.6));
 }
 .hall-mark, .rival-mark, .ship-mark { display: flex; flex-direction: column; align-items: center; }
-.hall-mark img, .ship-mark img { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; border: 1px solid var(--gold); }
+.hall-mark img, .ship-mark img { width: 16px; height: 16px; border-radius: 50%; object-fit: cover; border: 1px solid var(--gold); }
 .ship-mark img { border-radius: 8px; border-color: var(--viking); }
 .rival-mark .badge { width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; font-family: Cinzel, serif; font-size: 12px; }
 .rival-mark.viking .badge { background: #1d3a46; color: #d5e7ef; border: 1px solid var(--viking); }

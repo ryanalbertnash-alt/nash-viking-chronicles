@@ -46,11 +46,11 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>The map follows this phone along the real road, and a new hall is founded in the town you are in. You can refuse and pick a town instead.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Adventure Mode keeps listening while you drive, even if the phone is on a mount and the screen locks. The game speaks the road. You can refuse and play from the hall.</string>
+	<string>Turn-by-turn navigation can continue while the screen is locked. Battles and quests stay off until the car is stopped. You can refuse and play from the hall.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Say Hey Valhalla to give an order without looking at the screen. The microphone is only for those commands.</string>
+	<string>Hands-free navigation. Ask for a destination or a road report. Game commands are refused while the phone is moving, unless a passenger confirms on screen.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>The phone turns Hey Valhalla into a game command, such as attack, claim, or status, so a driver does not have to read.</string>
+	<string>Turns speech into navigation. Attack and other game commands are refused while the phone is moving, unless a passenger confirms on screen.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

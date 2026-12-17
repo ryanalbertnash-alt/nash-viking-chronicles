@@ -22,9 +22,9 @@ export function privacyPage(): string {
   return page("Privacy", `
   <p>This game is free to play. Nash Points are optional and, on iPhone, are sold by Apple.</p>
   <h2>Location</h2>
-  <p>If you allow it, the app reads your location while you use it, and can keep reading it in the background while you drive. That is how the map, the road reports, and Adventure Mode follow the real road. If you say no, the game still plays from your hall. You pick a town by searching.</p>
+  <p>If you allow it, the app reads your location while you use it, so the map and turn-by-turn navigation can follow the road. Battles and quests stay locked while the phone is moving, unless a passenger confirms on screen. If you say no, the game still plays from your hall. You pick a town by searching.</p>
   <h2>Microphone and speech</h2>
-  <p>If you allow it, the app hears “Hey Valhalla” and turns that into a game command. The words are recognized on the phone. They are not sold.</p>
+  <p>If you allow it, the app hears navigation requests, such as a destination or a road report. Game commands are refused while the phone is moving. The words are recognized on the phone. They are not sold.</p>
   <h2>What is stored</h2>
   <p>The game server keeps your warrior name, a device token, your hall, your army, and your towns so the saga can continue. That token is an app user id. It is not your Apple ID. Apple’s purchase system handles payment. We do not receive your card number.</p>
   <h2>What we do not do</h2>
@@ -36,7 +36,7 @@ export function supportPage(): string {
   return page("Support", `
   <p>Nash's Viking Chronicles is a free strategy game. You do not have to drive, and you do not have to buy anything.</p>
   <h2>Play from the couch</h2>
-  <p>Open the app, take a name, and swear to the Nash clan or the Grogs. If the phone will not share a location, search for your town. Chesterville is there if you want the saga’s home. From the village you can build, train, and send a war band. The march is timed. Driving to a town in person pays more, and it is optional.</p>
+  <p>Open the app, take a name, and swear to the Nash clan or the Grogs. If the phone will not share a location, search for your town. Chesterville is there if you want the saga’s home. From the village you can build, train, and send a war band. The march is timed. Do not play while driving. Navigation is the only thing on screen while the phone is moving.</p>
   <h2>Another phone</h2>
   <p>The hall shows a recovery word. Enter that word with the same name to come back.</p>
   <h2>Purchases</h2>

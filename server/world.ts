@@ -3,6 +3,7 @@ import {
   champions,
   CLAIM_RADIUS,
   ATTACK_RADIUS,
+  LOCK_KMH,
   PASS_TIERS,
   rivals as RIVALS,
   SEASON_NAME,
@@ -141,6 +142,7 @@ export function normalize(state: GameState): GameState {
     if (typeof p.roadNext !== "number") p.roadNext = 1800
     if (typeof p.roadDriving !== "boolean") p.roadDriving = false
     if (typeof p.roadQuest !== "number") p.roadQuest = 0
+    if (typeof p.roadBank !== "number") p.roadBank = 0
     if (!Array.isArray(p.notices)) p.notices = []
     if (!Array.isArray(p.iap)) p.iap = []
     delete (p as { sub?: unknown }).sub
@@ -288,24 +290,28 @@ export function createGame(state: GameState = freshState(), rng: () => number = 
     p.speed = Math.max(0, Math.min(220, pos.speed || 0))
     p.lastSeen = Date.now()
     const out: GameEvent[] = []
-    const driving = p.speed > 10
+    const driving = p.speed > LOCK_KMH
     if (driving && !p.roadDriving) {
       p.roadDriving = true
       p.roadQuest = 3
       p.roadMeters = 0
       p.roadNext = 1500 + Math.floor(rng() * 1200)
-      out.push(event("Adventure. The road takes the tale. Keep your hands on the wheel. I will speak what finds you.", "info"))
     } else if (!driving && p.roadDriving) {
       p.roadDriving = false
-      out.push(event("The longhouse takes you back. What you won on the road is already in the hall.", "info"))
+      const due = Math.min(3, p.roadBank)
+      p.roadBank = 0
+      if (due > 0) {
+        out.push(event("Parked. A tale from the road is ready at the hall.", "info"))
+        for (let i = 0; i < due; i++) out.push(roadEncounter(p))
+      }
     }
     if (driving) {
       const step = haversine(prev, p)
       if (step > 0 && step < 4000) p.roadMeters += step
-      if (p.roadMeters >= p.roadNext) {
-        p.roadMeters = 0
+      while (p.roadNext > 0 && p.roadMeters >= p.roadNext) {
+        p.roadMeters -= p.roadNext
         p.roadNext = 1500 + Math.floor(rng() * 1400)
-        out.push(roadEncounter(p))
+        p.roadBank += 1
       }
     }
     return out
@@ -1714,7 +1720,7 @@ function narrate(input: { faction: Faction; win: boolean; place: string; gold: n
     const verb = input.kind === "raid" ? "The longship raids" : "Victory at"
     return `${verb} ${input.place}. You take ${input.gold} gold.${loot}${recruit}${wound}${notes}`
   }
-  return `${input.place} holds. The warband falls back, bleeding. Say heal, or pull over.${notes}`
+  return `${input.place} holds. The warband falls back, bleeding. Say heal when you are parked.${notes}`
 }
 
 function blankPlayer(partial: Partial<Player> & { id: string; name: string }): Player {
@@ -1776,6 +1782,7 @@ function blankPlayer(partial: Partial<Player> & { id: string; name: string }): P
     roadNext: partial.roadNext ?? 1800,
     roadDriving: partial.roadDriving ?? false,
     roadQuest: partial.roadQuest ?? 0,
+    roadBank: partial.roadBank ?? 0,
     notices: partial.notices ?? [],
     iap: partial.iap ?? [],
   }

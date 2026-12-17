@@ -49,9 +49,9 @@ export function Gates() {
       <div className="gate-copy">
         <p className="eyebrow">Chesterville, Ontario</p>
         <h1><span>Nash's</span><span>Viking</span><span>Chronicles</span></h1>
-        <p className="lede">The real road is the warboard. Found a hall in your town, anywhere in Canada or the United States. Drive when you want the road to pay double.</p>
-        <p className="fine">Designed by Ryan Nash. You lead a warband. The Nash clan and the Grogs are the champions you find on the road.</p>
-        <p className="warn">Ontario law: a driver cannot hold a phone. Above 10 km/h the menus lock. Say “Hey Valhalla”, or hand the phone to a passenger.</p>
+        <p className="lede">Found a hall in your town, anywhere in Canada or the United States. The map can navigate. Quests and battles wait until you are parked, or a passenger confirms on the full screen.</p>
+        <p className="fine">Designed by Ryan Nash. You lead a warband. The Nash clan and the Grogs are the champions you meet when you are stopped.</p>
+        <p className="warn">Do not play while driving. Above a walking pace the game locks and only turn-by-turn navigation remains. A passenger can confirm on a full-screen prompt. A driver should keep their eyes on the road.</p>
         {!window.isSecureContext && <p className="warn">Open the https address. A phone will not share its location or microphone on a plain http link.</p>}
         {ios && !installed && <p className="fine">On iPhone: Share, then Add to Home Screen. The game stays on the phone.</p>}
         {link === "down" && <p className="warn">The saga line dropped. Reconnecting.</p>}

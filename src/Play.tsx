@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { Volume2, VolumeX } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { Switch } from "@/components/ui/switch"
-import { narrate, playSfx, playSting, playVoice, setDrivingAudio, setMusicBattle, setMusicFaction, setMusicLevel, setMusicMuted, setMusicScene, unlockMusic } from "@/audio"
+import { playSfx, playSting, playVoice, setDrivingAudio, setMusicBattle, setMusicFaction, setMusicLevel, setMusicMuted, setMusicScene, unlockMusic } from "@/audio"
 import { asset } from "@/art"
 import { HallPanel, RoadsPanel, SagaPanel, Sheet, ShopPanel, TownPanel, WarbandPanel } from "@/Panels"
 import { VillageView } from "@/Village"
@@ -11,6 +10,7 @@ import { Tabletop } from "@/Tabletop"
 import { Battle3D } from "@/Battle3D"
 import { WarMap } from "@/WarMap"
 import { LOCK_KMH, champions, itemById } from "@/shared/catalog.ts"
+import { PREVIEW_KMH, safetyLocked } from "@/shared/safety.ts"
 import { formatMeters, haversine, pointAlong, projectRoute, routeLength } from "@/shared/geo.ts"
 import { driveRoutes, riverRoute } from "@/shared/routes.ts"
 import type { BuildingId, PublicPlayer, PublicTown, Stance } from "@/shared/types.ts"
@@ -45,9 +45,11 @@ function Board({
   const [pos, setPos] = useState({ lat: you.lat, lng: you.lng, heading: you.heading || 0 })
   const [speed, setSpeed] = useState(0)
   const [passenger, setPassenger] = useState(false)
+  const [passengerAsk, setPassengerAsk] = useState(false)
+  const [preview, setPreview] = useState(false)
   const [follow, setFollow] = useState(true)
   const [muted, setMuted] = useState(false)
-  const [caption, setCaption] = useState("Say Hey Valhalla. Claim the town you stand in, then raise the hall.")
+  const [caption, setCaption] = useState("Navigation is hands-free. Quests and battles unlock when you are parked.")
   const [sheet, setSheet] = useState<Sheet>(null)
   const [battle, setBattle] = useState<typeof feed.result>()
   const [pending, setPending] = useState<Pending | null>(null)
@@ -63,19 +65,16 @@ function Board({
   const [built, setBuilt] = useState<BuildingId | null>(null)
   const [flatBattle, setFlatBattle] = useState(false)
   const [level, setLevel] = useState(70)
-  const [roadLimit, setRoadLimit] = useState<number | null>(null)
   const [roadAlert, setRoadAlert] = useState("")
-  const [roadNote, setRoadNote] = useState("")
-  const [marksOpen, setMarksOpen] = useState(false)
-  const roadLimitRef = useRef<number | null>(null)
-  roadLimitRef.current = roadLimit
   const navRef = useRef<NavPlan | null>(null)
   navRef.current = nav
   const said = useRef(new Set<string>())
-  const limitWarned = useRef("")
   const offRoute = useRef(0)
-  const guideRef = useRef<(here: { lat: number; lng: number; heading: number }, speedKmh: number) => void>(() => {})
-  const sim = useRef({ playing: false, distance: 0, dir: 1 as 1 | -1, speed: 72, stopped: new Set<string>(), ready: false })
+  const heldBattle = useRef<typeof feed.result>(undefined)
+  const guideRef = useRef<(here: { lat: number; lng: number; heading: number }) => void>(() => {})
+  const sim = useRef({ playing: false, distance: 0, dir: 1 as 1 | -1, stopped: new Set<string>(), ready: false })
+  const previewRef = useRef(false)
+  const deviceRef = useRef(0)
   const eyed = useRef(new Set<string>())
   const posRef = useRef(pos)
   posRef.current = pos
@@ -97,7 +96,8 @@ function Board({
   scaleRef.current = scale
 
   const route = driveRoutes.find((r) => r.id === routeId) ?? driveRoutes[0]
-  const locked = speed > LOCK_KMH && !passenger
+  const locked = safetyLocked({ deviceKmh: speed, passengerConfirmed: passenger, previewing: preview })
+  const deviceDriving = speed > LOCK_KMH
   const mapTowns = [...world.towns, ...extraTowns.filter((t) => !world.towns.some((w) => w.id === t.id))]
   const nearest = nearestTown(pos, mapTowns)
   const ahead = nextAhead(route.coordinates, sim.current.distance, sim.current.dir, world.towns)
@@ -126,9 +126,9 @@ function Board({
   }, [])
 
   useEffect(() => {
-    setMusicScene(speed > LOCK_KMH ? "march" : "village")
-    setMusicBattle(!!battle)
-  }, [speed, battle])
+    setMusicScene(locked ? "march" : "village")
+    setMusicBattle(!!battle && !locked)
+  }, [locked, battle])
 
   useEffect(() => {
     onCaption(setCaption)
@@ -154,19 +154,33 @@ function Board({
     })
   }, [you.faction])
 
-  const movingFast = speed > LOCK_KMH && !passenger
   useEffect(() => {
-    if (!movingFast) return
+    if (!locked) {
+      if (heldBattle.current) {
+        const waiting = heldBattle.current
+        heldBattle.current = undefined
+        setBattle(waiting)
+      }
+      return
+    }
     setSheet(null)
     setPending(null)
     setBattle((open) => {
       if (!open) return open
-      setRoadNote(open.summary)
-      window.setTimeout(() => setRoadNote(""), 9000)
-      void narrate(open.summary)
+      heldBattle.current = open
       return undefined
     })
-  }, [movingFast])
+  }, [locked])
+
+  useEffect(() => {
+    if (deviceDriving) return
+    if (!passenger && !passengerAsk) return
+    const id = window.setTimeout(() => {
+      setPassenger(false)
+      setPassengerAsk(false)
+    }, 4000)
+    return () => window.clearTimeout(id)
+  }, [deviceDriving, passenger, passengerAsk])
 
   const seenFeed = useRef(0)
   useEffect(() => {
@@ -177,17 +191,16 @@ function Board({
     setCaption(text)
     const result = feed.result
     if (result) {
+      if (previewRef.current || (deviceRef.current > LOCK_KMH && !passRef.current)) {
+        heldBattle.current = result
+        return
+      }
       setMusicBattle(true)
       playSfx("horn")
       if (youRef.current.faction === "grog") playSfx("roar")
       const lead = youRef.current.warband[0]
       if (lead) void playVoice(lead, "cry")
-      const driving = speedRef.current > LOCK_KMH && !passRef.current
-      if (driving) {
-        setRoadNote(result.summary)
-        window.setTimeout(() => setRoadNote(""), 9000)
-        void narrate(result.summary)
-      } else setBattle(result)
+      setBattle(result)
       return
     }
     const joined = champions.find((c) => text.startsWith(c.name) && text.includes("joins"))
@@ -210,13 +223,16 @@ function Board({
       if (gpsRef.current || !sim.current.playing) return
       const roadCoords = navRef.current?.coords ?? (driveRoutes.find((r) => r.id === routeRef.current) ?? driveRoutes[0]).coordinates
       const len = routeLength(roadCoords)
-      sim.current.distance += (sim.current.speed / 3.6) * dt * scaleRef.current * sim.current.dir
+      sim.current.distance += (PREVIEW_KMH / 3.6) * dt * scaleRef.current * sim.current.dir
       if (sim.current.distance >= len - 25 || sim.current.distance <= 20) {
         sim.current.playing = false
+        previewRef.current = false
+        setPreview(false)
         speedRef.current = 0
+        deviceRef.current = 0
         setSpeed(0)
         setDrivingAudio(false)
-        speak(navRef.current ? `You have arrived at ${navRef.current.label}.` : "The road ends. Say turn around, or pick another.", true)
+        speak(navRef.current ? `Parked. You have arrived at ${navRef.current.label}. Battles and quests are open.` : "Preview ended. You are parked. Battles and quests are open.", true)
         if (navRef.current) setNav(null)
         return
       }
@@ -224,23 +240,26 @@ function Board({
       const heading = sim.current.dir === 1 ? p.heading : (p.heading + 180) % 360
       const next = { lat: p.lat, lng: p.lng, heading }
       posRef.current = next
-      speedRef.current = sim.current.speed
+      speedRef.current = 0
+      deviceRef.current = 0
       setPos(next)
-      setSpeed(sim.current.speed)
-      setDrivingAudio(sim.current.speed > LOCK_KMH)
-      guideRef.current(next, sim.current.speed)
+      setDrivingAudio(true)
+      guideRef.current(next)
       for (const town of worldRef.current.towns) {
         const dist = haversine(next, town)
         if (dist < 680 && !sim.current.stopped.has(town.id)) {
           sim.current.stopped.add(town.id)
           sim.current.playing = false
+          previewRef.current = false
+          setPreview(false)
           speedRef.current = 0
+          deviceRef.current = 0
           setSpeed(0)
           setDrivingAudio(false)
           setPos(next)
           const holder = town.ownerName ? `${town.ownerName} holds it.` : "It is unclaimed."
           const who = town.guardianName && town.guardianFree ? ` ${town.guardianName} is here.` : ""
-          speak(`You are in ${town.name}. ${holder}${who}`, true)
+          speak(`Parked in ${town.name}. ${holder}${who} Battles and quests are open.`, true)
           if (!eyed.current.has(town.id)) { eyed.current.add(town.id); send({ t: "do", action: "sight", townId: town.id }) }
           setSheet({ kind: "town", id: town.id })
         }
@@ -262,26 +281,6 @@ function Board({
   }, [send])
 
   useEffect(() => {
-    const asked = { at: 0, lat: 0, lng: 0 }
-    const id = window.setInterval(() => {
-      if (navRef.current || speedRef.current < 8) return
-      const here = posRef.current
-      if (Date.now() - asked.at < 20000) return
-      if (asked.at && haversine(here, asked) < 180) return
-      asked.at = Date.now()
-      asked.lat = here.lat
-      asked.lng = here.lng
-      void fetch(apiUrl(`/api/road?lat=${here.lat}&lng=${here.lng}`))
-        .then((r) => (r.ok ? r.json() : null))
-        .then((row: { limit?: number } | null) => {
-          if (row && typeof row.limit === "number") setRoadLimit(row.limit)
-        })
-        .catch(() => {})
-    }, 5000)
-    return () => window.clearInterval(id)
-  }, [])
-
-  useEffect(() => {
     if (!gps) return
     const watch = navigator.geolocation?.watchPosition((fix) => {
       const prev = posRef.current
@@ -289,23 +288,32 @@ function Board({
       const kph = Math.max(0, (fix.coords.speed ?? 0) * 3.6)
       const next = { lat: fix.coords.latitude, lng: fix.coords.longitude, heading }
       posRef.current = next
+      deviceRef.current = kph
       speedRef.current = kph
       setPos(next)
       setSpeed(kph)
       setDrivingAudio(kph > LOCK_KMH)
-      guideRef.current(next, kph)
+      guideRef.current(next)
     }, () => speak("The phone lost the road.", true), { enableHighAccuracy: true, maximumAge: 2000 })
     return () => { if (watch != null) navigator.geolocation.clearWatch(watch) }
   }, [gps])
 
   function hold() {
+    if (deviceRef.current > LOCK_KMH) {
+      speak("Keep your eyes on the road. Navigation stays on until the car is stopped.", true)
+      return
+    }
     sim.current.playing = false
+    previewRef.current = false
+    setPreview(false)
     speedRef.current = 0
+    deviceRef.current = 0
     setSpeed(0)
-    speak("Holding here.", true)
+    setDrivingAudio(false)
+    speak("Preview ended. You are parked. Battles and quests are open.", true)
   }
   function ride() {
-    if (gps) { speak("You are already on the real road.", true); return }
+    if (gps || deviceRef.current > LOCK_KMH) { speak("You are already on the real road. Navigation stays on.", true); return }
     for (const town of worldRef.current.towns) {
       if (haversine(posRef.current, town) < 900) sim.current.stopped.add(town.id)
     }
@@ -314,14 +322,18 @@ function Board({
     if (proj.off > 6000) { speak("That road does not reach your hall. Pick another.", true); return }
     sim.current.distance = proj.along
     sim.current.playing = true
-    speedRef.current = sim.current.speed
-    setSpeed(sim.current.speed)
+    previewRef.current = true
+    setPreview(true)
+    speedRef.current = 0
+    deviceRef.current = 0
+    setSpeed(0)
     setFollow(true)
     setSheet(null)
     const next = { lat: proj.lat, lng: proj.lng, heading: proj.heading }
     posRef.current = next
     setPos(next)
-    speak(`${road.name}. Ride on.`, true)
+    setDrivingAudio(true)
+    speak(`${road.name}. Stationary preview. The phone is not moving.`, true)
   }
 
   function launch(pendingHit: Pending, stance: Stance) {
@@ -330,12 +342,19 @@ function Board({
     else send({ t: "do", action: pendingHit.action, townId: pendingHit.id, stance })
   }
 
-  function consider(next: Pending) {
-    if (speedRef.current > LOCK_KMH && !passRef.current) launch(next, "smash")
-    else setPending(next)
+  function navOnly() {
+    return previewRef.current || (deviceRef.current > LOCK_KMH && !passRef.current)
   }
 
-  guideRef.current = (here, speedKmh) => {
+  function consider(next: Pending) {
+    if (navOnly()) {
+      speak("Parked or passenger only. Battles stay locked while the car is moving.", true)
+      return
+    }
+    setPending(next)
+  }
+
+  guideRef.current = (here) => {
     const plan = navRef.current
     const reports = worldRef.current.reports
     const proj = plan ? projectRoute(plan.coords, here.lat, here.lng) : null
@@ -359,18 +378,6 @@ function Board({
           said.current.add(`${next.at}:now`)
           speak(next.say, true)
         }
-      }
-      const on = [...plan.steps].reverse().find((s) => s.at <= proj.along + 10)
-      const cap = on?.limit ?? 50
-      if (speedKmh > cap + 8 && limitWarned.current !== `${on?.road}:${cap}`) {
-        limitWarned.current = `${on?.road}:${cap}`
-        speak(`The usual limit on this road is ${cap}. You are over.`, true)
-      }
-    } else {
-      const cap = roadLimitRef.current
-      if (cap && speedKmh > cap + 8 && limitWarned.current !== `road:${cap}`) {
-        limitWarned.current = `road:${cap}`
-        speak(`The usual limit on this road is ${cap}. You are over.`, true)
       }
     }
     for (const report of reports) {
@@ -402,28 +409,6 @@ function Board({
         alertRef.current = ""
         setRoadAlert("")
       }
-    }
-    for (const town of worldRef.current.towns) {
-      if (!town.ownerId || town.ownerId === youRef.current.id) continue
-      if (speedKmh < 8) continue
-      const key = `enter:${town.id}`
-      if (said.current.has(key)) continue
-      let ahead = haversine(here, town)
-      if (plan && proj) {
-        const mark = projectRoute(plan.coords, town.lat, town.lng)
-        if (mark.off > 280) continue
-        ahead = mark.along - proj.along
-      } else {
-        const face = bearingFrom(here, town)
-        let delta = Math.abs(face - here.heading) % 360
-        if (delta > 180) delta = 360 - delta
-        if (delta > 70) continue
-      }
-      if (ahead > 220 || ahead < 30) continue
-      said.current.add(key)
-      const kind = town.ownerFaction === "grog" ? "Grog camp" : "Village"
-      speak(`${kind} in ${town.name}. The fight is called.`, true)
-      sendRef.current({ t: "do", action: "attackTown", townId: town.id, stance: "smash" })
     }
     for (const post of TRADING_POSTS) {
       let dist = haversine(here, post)
@@ -468,11 +453,16 @@ function Board({
     sim.current.distance = proj.along
     sim.current.dir = 1
     speak(`${label}. ${formatMeters(plan.meters)}. About ${Math.max(1, Math.round(plan.seconds / 60))} minutes.`, true)
-    if (!gpsRef.current) {
+    if (!gpsRef.current && deviceRef.current <= LOCK_KMH) {
       sim.current.playing = true
-      speedRef.current = sim.current.speed
-      setSpeed(sim.current.speed)
+      previewRef.current = true
+      setPreview(true)
+      speedRef.current = 0
+      deviceRef.current = 0
+      setSpeed(0)
       setFollow(true)
+      setSheet(null)
+      speak("Stationary preview. The phone is not moving.", true)
     }
   }
 
@@ -481,6 +471,11 @@ function Board({
     const me = youRef.current
     const map = worldRef.current
     const here = posRef.current
+    const driving = navOnly()
+    if (driving && cmd.type !== "wake" && cmd.type !== "hold" && cmd.type !== "navigate" && cmd.type !== "road" && cmd.type !== "confirm" && cmd.type !== "mute" && cmd.type !== "unmute" && cmd.type !== "center" && cmd.type !== "passenger" && cmd.type !== "turn" && cmd.type !== "unknown") {
+      speak("Parked or passenger only. Keep your eyes on the road. Navigation stays on.", true)
+      return
+    }
     if (cmd.type === "restock") {
       send({ t: "do", action: "restock" })
       return
@@ -499,9 +494,26 @@ function Board({
       void beginNav(cmd.target)
       return
     }
-    if (cmd.type === "wake") { speak("Valhalla listens.", true); return }
-    if (cmd.type === "unknown") { speak("Say attack, recruit, claim town, status, heal, or raid.", true); return }
-    if (cmd.type === "passenger") { setPassenger(cmd.on); speak(cmd.on ? "Passenger mode. The menus are open." : "Passenger mode off.", true); return }
+    if (cmd.type === "wake") { speak(driving ? "Navigation is listening." : "Valhalla listens.", true); return }
+    if (cmd.type === "unknown") {
+      speak(driving ? "Navigation only. Say a destination, or a road report such as police or construction." : "Say attack, recruit, claim town, status, heal, or raid.", true)
+      return
+    }
+    if (cmd.type === "passenger") {
+      if (!cmd.on) {
+        setPassenger(false)
+        setPassengerAsk(false)
+        speak("Passenger mode off. Navigation only.", true)
+        return
+      }
+      if (deviceRef.current <= LOCK_KMH) {
+        speak("The phone is stopped. You can play. Passenger confirmation is for a moving car.", true)
+        return
+      }
+      setPassengerAsk(true)
+      speak("Do not play while driving. Confirm on the screen if you are a passenger.", true)
+      return
+    }
     if (cmd.type === "hold") { hold(); return }
     if (cmd.type === "ride") { ride(); return }
     if (cmd.type === "turn") {
@@ -525,7 +537,6 @@ function Board({
       return
     }
     if (cmd.type === "shop" || cmd.type === "board") {
-      if (speedRef.current > LOCK_KMH && !passRef.current) { speak("Pull over before you open that.", true); return }
       setSheet({ kind: cmd.type === "shop" ? "shop" : "saga" })
       return
     }
@@ -543,7 +554,7 @@ function Board({
       const town = nearestTown(here, map.towns)
       if (!town) return
       const dist = haversine(here, town)
-      if (dist > 1000) { speak(`${town.name} is ${formatMeters(dist)} off. Ride closer.`, true); return }
+      if (dist > 1000) { speak(`${town.name} is ${formatMeters(dist)} off.`, true); return }
       if (cmd.type === "recruit") send({ t: "do", action: "recruit", townId: town.id })
       else if (town.ownerId && town.ownerId !== me.id) consider({ kind: "town", id: town.id, action: "attackTown" })
       else send({ t: "do", action: "claim", townId: town.id, stance: "smash" })
@@ -563,11 +574,15 @@ function Board({
   }
 
   async function pushTalk() {
+    if (navOnly()) {
+      speak("Navigation only while the car is moving. Park to use the screen.", true)
+      return
+    }
     setHot(true)
     const heard = await listenOnce()
     setHot(false)
     if (!heard) {
-      speak(canListen() ? "Valhalla did not catch that." : "This browser cannot hear you. Use Passenger Mode, or pull over and tap.", true)
+      speak(canListen() ? "Valhalla did not catch that." : "This browser cannot hear you. Park, or confirm you are a passenger, then tap.", true)
       return
     }
     setCaption(heard)
@@ -579,7 +594,6 @@ function Board({
   const town = sheet?.kind === "town" ? mapTowns.find((t) => t.id === sheet.id) : undefined
   const person = sheet?.kind === "hall" ? world.players.find((p) => p.id === sheet.id) : undefined
   const along = nav ? projectRoute(nav.coords, pos.lat, pos.lng) : null
-  const limit = nav && along ? ([...nav.steps].reverse().find((s) => s.at <= along.along + 10)?.limit ?? 50) : roadLimit
   const nextTurn = nav && along ? nav.steps.find((s) => s.at > along.along + 30) : null
   const eta = nav && along ? Math.max(1, Math.round((nav.seconds * Math.max(0, 1 - along.along / Math.max(nav.meters, 1))) / 60)) : null
   const nearPost = nearestPost(pos, 180)
@@ -601,8 +615,8 @@ function Board({
         places={extraTowns}
         pos={pos}
         follow={follow}
-        moving={speed > 5}
-        speed={speed}
+        moving={preview || speed > 5}
+        speed={preview ? PREVIEW_KMH : speed}
         onPlaces={setExtraTowns}
         route={nav?.coords ?? route.coordinates}
         river={riverRoute}
@@ -617,9 +631,14 @@ function Board({
         {locked ? (
           <div className="topbar slim-drive">
             {link !== "live" && <div className="banner link-down">Reconnecting to the saga.</div>}
+            <div className="banner safety-lock">
+              {preview && !deviceDriving
+                ? "Stationary preview. The phone is not moving. This is not a live drive. End the preview to play."
+                : "Parked or Passenger Only — Keep your eyes on the road. Battles & quests unlock when stopped."}
+            </div>
             <div className="banner drive-turn">
-              <b>{roadAlert || roadNote || (townBanner ? `${townBanner.kind} · ${townBanner.name}` : nextTurn?.say ?? "On the road")}</b>
-              {!roadAlert && !roadNote && <span>{townBanner ? ` · ${formatMeters(townBanner.ahead)}` : nextTurn ? ` · ${formatMeters(Math.max(0, nextTurn.at - (along?.along ?? 0)))}` : ""}</span>}
+              <b>{roadAlert || nextTurn?.say || (nav ? "On the route" : "Navigation")}</b>
+              {!roadAlert && nextTurn && <span>{` · ${formatMeters(Math.max(0, nextTurn.at - (along?.along ?? 0)))}`}</span>}
             </div>
           </div>
         ) : (
@@ -642,10 +661,12 @@ function Board({
             </div>
           </div>
           <div className="drive-row">
-            <div className={`speed-block ${limit != null && speed > limit + 8 ? "over-limit" : ""}`}>
-              <strong>{Math.round(speed)}</strong>
-              <em>km/h{!gps && scale !== 1 ? ` · ${scale}×` : ""}{limit != null ? ` · usual ${limit}` : ""}</em>
-            </div>
+            {gps && (
+              <div className="speed-block">
+                <strong>{Math.round(speed)}</strong>
+                <em>km/h</em>
+              </div>
+            )}
             <div className="next-town">
               {speed > 5 && ahead ? (
                 <>
@@ -690,8 +711,7 @@ function Board({
             </div>
           )}
           {roadAlert && <div className="banner slim">{roadAlert}</div>}
-          {roadNote && <div className="banner slim">{roadNote}</div>}
-          {townBanner && <div className="banner slim">{townBanner.kind} · {townBanner.name} · {formatMeters(townBanner.ahead)}</div>}
+          {townBanner && !deviceDriving && <div className="banner slim">{townBanner.name} · {formatMeters(townBanner.ahead)}</div>}
           {!locked && you.marches.length > 0 && (
             <div className="banner">
               {you.marches.map((m) => <span key={m.id}>{m.kind} · {m.label} · {Math.max(0, Math.ceil((m.arriveAt - clock) / 1000))}s </span>)}
@@ -726,17 +746,15 @@ function Board({
           {locked && (
             <div className="eta-row">
               <b>{eta != null ? `${eta} min` : "—"}</b>
-              <span>{nav?.label ?? "No route"}</span>
-              <Button size="sm" onClick={() => setMarksOpen((open) => !open)}>Report</Button>
+              <span>{nav?.label ?? (preview ? "Stationary preview" : "No route")}</span>
             </div>
           )}
-          {(!locked || marksOpen) && (
+          {!locked && (
           <div className="report-bar" aria-label="Road reports">
             {DRIVE_REPORTS.map((kind) => (
               <button key={kind} type="button" title={`${REPORT_INFO[kind].title}. ${REPORT_INFO[kind].label}`} onClick={() => {
                 send({ t: "do", action: "report", kind })
                 speak(`${REPORT_INFO[kind].title}. ${REPORT_INFO[kind].label}. Marked.`, true)
-                if (locked) setMarksOpen(false)
               }}>
                 <img alt="" src={asset(REPORT_INFO[kind].icon)} />
                 <small>{REPORT_INFO[kind].label}</small>
@@ -744,30 +762,31 @@ function Board({
             ))}
           </div>
           )}
+          {!locked && (
           <div className="voice-row">
             <button
               className={`voice ${hot ? "hot" : ""}`}
               aria-label="Hey Valhalla"
-              onPointerDown={() => {
-                const timer = window.setTimeout(() => { hold(); setHot(false) }, 550)
-                const up = () => {
-                  window.clearTimeout(timer)
-                  window.removeEventListener("pointerup", up)
-                  if (speedRef.current > 0 && !passRef.current) return
-                }
-                window.addEventListener("pointerup", up)
-              }}
               onClick={() => { void pushTalk() }}
             >
               <small>Hey</small>
               <b>Valhalla</b>
             </button>
-            <label className="pass-toggle">
-              <Switch checked={passenger} onCheckedChange={setPassenger} aria-label="Passenger mode" />
-              Passenger
-            </label>
-            {locked && <Button className="big-stop" onClick={hold}>Pull over</Button>}
+            {passenger && deviceDriving && (
+              <Button variant="outline" onClick={() => { setPassenger(false); speak("Safe navigation. Keep your eyes on the road.", true) }}>Leave passenger mode</Button>
+            )}
           </div>
+          )}
+          {locked && (
+            <div className="voice-row">
+              {deviceDriving && (
+                <Button variant="secondary" onClick={() => setPassengerAsk(true)}>Passenger</Button>
+              )}
+              {preview && !deviceDriving && (
+                <Button variant="outline" onClick={hold}>End preview</Button>
+              )}
+            </div>
+          )}
           {!locked && (
             <>
             <Button onClick={() => setSheet({ kind: "report" })}>Mark the road</Button>
@@ -806,12 +825,15 @@ function Board({
             onGps={() => {
               setGps(true)
               sim.current.playing = false
+              previewRef.current = false
+              setPreview(false)
               speedRef.current = 0
+              deviceRef.current = 0
               setSpeed(0)
               if (isNativeApp()) void import("@capacitor/geolocation").then(({ Geolocation }) => Geolocation.requestPermissions()).catch(() => {})
-              speak("Listening for the real road.", true)
+              speak("Listening for the real road. Navigation only, until you are parked or a passenger confirms.", true)
             }}
-            onRide={() => { setGps(false); ride() }}
+            onRide={() => { setGps(false); deviceRef.current = 0; setSpeed(0); ride() }}
             query={query}
             hits={hits}
             onQuery={setQuery}
@@ -862,7 +884,7 @@ function Board({
         )}
       </div>
 
-      {battle && (flatBattle ? (
+      {battle && !locked && (flatBattle ? (
         <Tabletop battle={battle} auto={locked} onClose={() => {
           const done = battle
           setBattle(undefined)
@@ -882,10 +904,10 @@ function Board({
         }} />
       ))}
 
-      <Dialog open={!!pending} onOpenChange={(open) => !open && setPending(null)}>
+      <Dialog open={!!pending && !locked} onOpenChange={(open) => !open && setPending(null)}>
         <DialogContent>
           <DialogTitle>How do you meet them?</DialogTitle>
-          <DialogDescription>On the road this chooses itself. Parked, you can pick.</DialogDescription>
+          <DialogDescription>Choose how the warband meets them. This stays closed while the car is moving.</DialogDescription>
           <div className="grid-2" style={{ marginTop: 12 }}>
             <Button onClick={() => pending && launch(pending, "smash")}>Smash</Button>
             <Button variant="outline" onClick={() => pending && launch(pending, "guard")}>Guard</Button>
@@ -894,6 +916,18 @@ function Board({
           </div>
         </DialogContent>
       </Dialog>
+
+      {passengerAsk && (
+        <div className="safety-modal" role="dialog" aria-modal="true" aria-labelledby="safety-title">
+          <div className="safety-modal-copy">
+            <p className="eyebrow">Safety</p>
+            <h2 id="safety-title">Do not play while driving.</h2>
+            <p>Are you a passenger? Keep your eyes on the road if you are driving. Battles and quests stay locked until the car is stopped.</p>
+          </div>
+          <Button size="lg" onClick={() => { setPassenger(true); setPassengerAsk(false); speak("Passenger confirmed. If you are driving, do not play.", true) }}>I am a Passenger</Button>
+          <Button size="lg" variant="outline" onClick={() => { setPassenger(false); setPassengerAsk(false) }}>Stay in Safe Navigation Mode</Button>
+        </div>
+      )}
     </main>
   )
 }
