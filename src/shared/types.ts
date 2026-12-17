@@ -174,6 +174,8 @@ export type Player = {
   roadNext: number
   roadDriving: boolean
   roadQuest: number
+  /** Tales earned on the road. Resolved only after the phone stops. */
+  roadBank: number
   notices: { text: string; tone: "good" | "bad" | "info" }[]
   iap: string[]
 }

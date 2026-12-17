@@ -92,7 +92,7 @@ export function WarMap({
     })
     map.on("zoom", () => {
       host.current?.classList.toggle("map-far", map.getZoom() < 11)
-      host.current?.classList.toggle("map-close", map.getZoom() > 14.5)
+      host.current?.classList.toggle("map-close", map.getZoom() > 16)
     })
     map.on("moveend", () => loadPlaces(map))
     map.on("dragstart", () => { if (!cb.current.locked) cb.current.onFree() })
@@ -160,7 +160,8 @@ export function WarMap({
     }
 
     const zoom = map.getZoom()
-    const cell = zoom > 15.2 ? 0.00045 : zoom > 14 ? 0.0011 : 0.0022
+    const glance = moving || locked
+    const cell = glance ? 0.0045 : zoom > 16 ? 0.0018 : zoom > 14 ? 0.0032 : 0.006
     const shown = new Set(world.towns.map((t) => t.id))
     const towns = [...world.towns, ...places.filter((t) => !shown.has(t.id))]
     for (const [key, list] of groupBy(towns, (t) => bucket(t.lng, t.lat, cell))) {
@@ -168,11 +169,12 @@ export function WarMap({
       if (list.length === 1) {
         const faction = town.ownerFaction ?? "neutral"
         const mine = town.ownerId === you.id
-        const node = nodeOf(`<div class="pin ${faction} ${mine ? "mine" : ""}" data-sig="${faction}:${mine}:${town.name}"><div class="label">${escapeHtml(town.name)}</div><div class="dot"></div></div>`)
+        const label = glance ? "" : `<div class="label">${escapeHtml(town.name)}</div>`
+        const node = nodeOf(`<div class="pin ${faction} ${mine ? "mine" : ""}" data-sig="${faction}:${mine}:${glance ? "g" : town.name}"><div class="dot"></div>${label}</div>`)
         node.addEventListener("click", () => { if (!cb.current.locked) cb.current.onTown(town.id) })
         put(`town:${town.id}`, town.lng, town.lat, node, "bottom")
       } else {
-        const node = nodeOf(`<div class="pin cluster" data-sig="towns:${list.length}:${key}"><div class="dot"></div><div class="label">${list.length}</div></div>`)
+        const node = nodeOf(`<div class="pin cluster" data-sig="towns:${list.length}:${key}:${glance ? "g" : ""}"><div class="dot"></div>${glance ? "" : `<div class="label">${list.length}</div>`}</div>`)
         node.addEventListener("click", () => { if (!cb.current.locked) cb.current.onTown(town.id) })
         put(`towns:${key}`, town.lng, town.lat, node, "bottom")
       }
@@ -180,13 +182,15 @@ export function WarMap({
     for (const [key, list] of groupBy(world.reports, (r) => bucket(r.lng, r.lat, cell))) {
       const report = list[0]
       const info = REPORT_INFO[report.type]
-      const count = list.length > 1 ? `<b class="count">${list.length}</b>` : ""
-      const node = nodeOf(`<div class="pin report ${report.type}" title="${escapeHtml(info.title)}. ${escapeHtml(info.label)}" data-sig="${report.type}:${list.length}"><img class="mark" alt="${escapeHtml(info.title)}, ${escapeHtml(info.label)}" src="${asset(info.icon)}" />${count}</div>`)
+      const count = !glance && list.length > 1 ? `<b class="count">${list.length}</b>` : ""
+      const node = nodeOf(`<div class="pin report ${report.type}" title="${escapeHtml(info.label)}" data-sig="${report.type}:${list.length}:${glance ? "g" : ""}"><img class="mark" alt="${escapeHtml(info.label)}" src="${asset(info.icon)}" />${count}</div>`)
       node.addEventListener("click", () => { if (!cb.current.locked) cb.current.onReport(report.id) })
       put(`report:${key}`, report.lng, report.lat, node, "bottom")
     }
-    for (const post of TRADING_POSTS) {
-      const node = nodeOf(`<div class="pin post-mark" data-sig="${post.id}"><div class="label"><b>${escapeHtml(post.title)}</b><small>Mead hall · Gas station</small></div><img class="mark" alt="" src="${asset("marks/tavern.svg")}" /></div>`)
+    const posts = glance ? [...groupBy(TRADING_POSTS, (post) => bucket(post.lng, post.lat, cell))].map(([, list]) => list[0]) : TRADING_POSTS
+    for (const post of posts) {
+      const label = glance ? "" : `<div class="label"><b>Gas</b><small>${escapeHtml(post.place)}</small></div>`
+      const node = nodeOf(`<div class="pin post-mark" data-sig="${post.id}:${glance ? "g" : ""}">${label}<img class="mark" alt="Gas station" src="${asset("marks/tavern.svg")}" /></div>`)
       node.addEventListener("click", () => { if (!cb.current.locked) cb.current.onPost(post.id) })
       put(`post:${post.id}`, post.lng, post.lat, node, "bottom")
     }
@@ -196,11 +200,12 @@ export function WarMap({
       const friend = you.friendIds.includes(p.id)
       if (list.length === 1) {
         const sig = `${p.faction}:${p.villageName}:${p.hall}:${friend ? "f" : ""}`
-        const node = nodeOf(`<div class="hall-mark ${friend ? "friend" : ""} ${p.faction}" data-sig="${sig}"><img alt="" src="${asset(p.leaderArt || (p.faction === "grog" ? "scenes/orc-brute.webp" : "scenes/wolves.jpg"))}" /><div class="label">${escapeHtml(p.villageName)}</div></div>`)
+        const face = glance ? `<div class="dot"></div>` : `<img alt="" src="${asset(p.leaderArt || (p.faction === "grog" ? "scenes/orc-brute.webp" : "scenes/wolves.jpg"))}" /><div class="label">${escapeHtml(p.villageName)}</div>`
+        const node = nodeOf(`<div class="hall-mark ${friend ? "friend" : ""} ${p.faction}" data-sig="${sig}:${glance ? "g" : ""}">${face}</div>`)
         node.addEventListener("click", () => { if (!cb.current.locked) cb.current.onHall(p.id) })
         put(`hall:${p.id}`, p.homeLng, p.homeLat, node, "bottom")
       } else {
-        const node = nodeOf(`<div class="hall-mark cluster" data-sig="halls:${list.length}:${key}"><div class="dot"></div><div class="label">${list.length}</div></div>`)
+        const node = nodeOf(`<div class="hall-mark cluster" data-sig="halls:${list.length}:${key}:${glance ? "g" : ""}"><div class="dot"></div>${glance ? "" : `<div class="label">${list.length}</div>`}</div>`)
         node.addEventListener("click", () => { if (!cb.current.locked) cb.current.onHall(p.id) })
         put(`halls:${key}`, p.homeLng, p.homeLat, node, "bottom")
       }
@@ -210,20 +215,20 @@ export function WarMap({
       const away = haversine({ lat: p.lat, lng: p.lng }, { lat: p.homeLat, lng: p.homeLng })
       if (away > 80 || p.speed > 3) {
         const friend = you.friendIds.includes(p.id)
-        const ride = riderHtml(p.faction ?? "viking", p.leaderArt, p.name, p.heading, p.speed, friend, `ride-${p.id}`)
+        const ride = riderHtml(p.faction ?? "viking", p.leaderArt, p.name, p.heading, p.speed, friend, `ride-${p.id}`, glance)
         put(`ride:${p.id}`, p.lng, p.lat, ride, "center")
       }
     }
     const homeGap = haversine(pos, { lat: you.homeLat, lng: you.homeLng })
     if (homeGap > 40 || speed > 3) {
       const face = you.champions[0]?.art ?? null
-      put("me", pos.lng, pos.lat, riderHtml(you.faction ?? "viking", face, you.name, pos.heading, speed, false, "me"), "center")
+      put("me", pos.lng, pos.lat, riderHtml(you.faction ?? "viking", face, you.name, pos.heading, speed, false, "me", glance), "center")
     }
     for (const march of world.marches ?? []) {
       const t = Math.min(1, Math.max(0, (Date.now() - march.startedAt) / Math.max(1000, march.arriveAt - march.startedAt)))
       const lat = march.fromLat + (march.toLat - march.fromLat) * t
       const lng = march.fromLng + (march.toLng - march.fromLng) * t
-      const token = riderHtml(march.faction, null, march.label, 0, 12, march.ownerId !== you.id && you.friendIds.includes(march.ownerId), `march-${march.id}`)
+      const token = riderHtml(march.faction, null, march.label, 0, 12, march.ownerId !== you.id && you.friendIds.includes(march.ownerId), `march-${march.id}`, glance)
       put(`march:${march.id}`, lng, lat, token, "center")
     }
     const marchSrc = map.getSource("marches") as maplibregl.GeoJSONSource | undefined
@@ -236,7 +241,7 @@ export function WarMap({
       })),
     })
     for (const ship of world.ships) {
-      const node = nodeOf(`<div class="ship-mark" data-sig="${ship.art}:${ship.raiding}"><img data-heading="${ship.heading}" alt="${escapeHtml(ship.name)}" src="${asset(ship.art)}" /><div class="label">${escapeHtml(ship.name)}</div></div>`)
+      const node = nodeOf(`<div class="ship-mark" data-sig="${ship.art}:${ship.raiding}:${glance ? "g" : ""}"><img data-heading="${ship.heading}" alt="" src="${asset(ship.art)}" />${glance ? "" : `<div class="label">${escapeHtml(ship.name)}</div>`}</div>`)
       put(`ship:${ship.id}`, ship.lng, ship.lat, node, "center")
     }
     for (const [id, marker] of marks.current) {
@@ -253,9 +258,9 @@ export function WarMap({
       marks.current.get(`ship:${ship.id}`)?.getElement().querySelector("img")?.setAttribute("data-heading", String(ship.heading))
     }
     spin(map)
-  }, [world, places, you.id, you.friendIds, you.faction, booted, pos.lat, pos.lng, pos.heading, speed])
+  }, [world, places, you.id, you.friendIds, you.faction, booted, pos.lat, pos.lng, pos.heading, speed, moving, locked])
 
-  return <div className={`map-wrap ${moving ? "map-drive" : ""}`}><div ref={host} className="map" /></div>
+  return <div className={`map-wrap ${moving ? "map-drive" : ""} ${moving || locked ? "map-glance" : ""}`}><div ref={host} className="map" /></div>
 }
 
 function bucket(lng: number, lat: number, cell: number) {
@@ -296,7 +301,10 @@ function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c)
 }
 
-function riderHtml(faction: string, art: string | null, name: string, heading: number, speed: number, friend: boolean, sig: string) {
+function riderHtml(faction: string, art: string | null, name: string, heading: number, speed: number, friend: boolean, sig: string, glance = false) {
+  if (glance) {
+    return nodeOf(`<div class="mount-token glance ${faction} ${friend ? "friend" : ""}" data-sig="${sig}:glance" data-heading="${heading}"><div class="puck"><i></i></div></div>`)
+  }
   const gait = speed > 40 ? "gallop" : speed > 4 ? "trot" : "still"
   const mount = faction === "grog" ? monsterSvg(name) : horseSvg()
   const face = art ? `<img class="face" alt="" src="${asset(art)}" />` : ""

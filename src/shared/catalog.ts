@@ -1,9 +1,12 @@
 import type { BuildingId, ChampionDef, ItemDef, RivalDef, TownDef, TownKind } from "./types.ts"
 
+import { WALKING_KMH } from "./safety.ts"
+
 export const WORLD_VERSION = 3
 export const CLAIM_RADIUS = 1000
 export const ATTACK_RADIUS = 1300
-export const LOCK_KMH = 10
+/** Phone speed above which gameplay locks unless a passenger has confirmed. */
+export const LOCK_KMH = WALKING_KMH
 export const SEASON_NAME = "Seaway Season"
 
 const art = (file: string) => file

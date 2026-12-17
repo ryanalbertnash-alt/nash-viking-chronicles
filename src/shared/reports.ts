@@ -20,7 +20,7 @@ export const REPORT_TYPES = [
 
 export type ReportType = (typeof REPORT_TYPES)[number]
 
-/** The six marks a driver can tap while the car is moving. */
+/** Road reports. On the driving screen these are spoken and shown as small icons, not as tap targets. */
 export const DRIVE_REPORTS = ["police", "crash", "construction", "hazard", "jam", "closed"] as const
 
 export type RoadReport = {

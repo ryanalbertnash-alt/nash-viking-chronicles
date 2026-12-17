@@ -1,7 +1,7 @@
 {
   "name": "Nash's Viking Chronicles",
   "short_name": "Valhalla",
-  "description": "The real road is the warboard. A driving strategy game by Ryan Nash.",
+  "description": "A strategy game by Ryan Nash. Navigate hands-free. Quests and battles unlock when you are parked.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
