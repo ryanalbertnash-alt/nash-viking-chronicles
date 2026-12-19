@@ -203,9 +203,15 @@ export function Tabletop({ battle, auto, onClose }: { battle: BattleResult; auto
   )
 }
 
+function standeeArt(art: string | null, faction: string | null) {
+  const id = art?.match(/champions\/([a-z0-9]+)/)?.[1]
+  if (id) return `standees/${id}.png`
+  return faction === "grog" ? "standees/gorgrath.png" : "standees/ryan.png"
+}
+
 function makeMinis(battle: BattleResult): Mini[] {
   const out: Mini[] = []
-  const place = (units: { name: string; cls: string }[], champs: { name: string; art: string }[], side: "atk" | "def") => {
+  const place = (units: { name: string; cls: string }[], champs: { name: string; art: string }[], side: "atk" | "def", faction: string | null) => {
     const baseX = side === "atk" ? 0.28 : 0.72
     units.slice(0, 4).forEach((u, i) => {
       const cls = (["infantry", "archer", "cavalry", "monster"].includes(u.cls) ? u.cls : "infantry") as UnitClass
@@ -213,7 +219,7 @@ function makeMinis(battle: BattleResult): Mini[] {
         id: `${side}-${i}-${u.name}`,
         name: u.name,
         cls,
-        art: champs[i]?.art ?? null,
+        art: standeeArt(champs[i]?.art ?? champs[0]?.art ?? null, faction),
         x: baseX + (i % 2) * 0.06 * (side === "atk" ? 1 : -1),
         y: 0.32 + i * 0.12,
         side,
@@ -223,11 +229,11 @@ function makeMinis(battle: BattleResult): Mini[] {
       })
     })
     if (!units.length && champs[0]) {
-      out.push({ id: `${side}-champ`, name: champs[0].name, cls: "infantry", art: champs[0].art, x: baseX, y: 0.5, side, big: false, hp: 5, max: 5 })
+      out.push({ id: `${side}-champ`, name: champs[0].name, cls: "infantry", art: standeeArt(champs[0].art, faction), x: baseX, y: 0.5, side, big: false, hp: 5, max: 5 })
     }
   }
-  place(battle.attackerUnits, battle.attackerChamps, "atk")
-  place(battle.defenderUnits, battle.defenderChamps, "def")
+  place(battle.attackerUnits, battle.attackerChamps, "atk", battle.attackerFaction)
+  place(battle.defenderUnits, battle.defenderChamps, "def", battle.defenderFaction)
   return out
 }
 
@@ -311,12 +317,9 @@ function paintField(
     ctx.stroke()
     const img = m.art ? images.get(m.art) : undefined
     if (img && img.complete && img.naturalWidth && !fallen) {
-      ctx.save()
-      ctx.beginPath()
-      ctx.arc(x, y - r * 0.7, r * 0.7, 0, Math.PI * 2)
-      ctx.clip()
-      ctx.drawImage(img, x - r, y - r * 1.6, r * 2, r * 2)
-      ctx.restore()
+      const tall = m.big ? 64 : 48
+      const wide = tall * (img.naturalWidth / img.naturalHeight)
+      ctx.drawImage(img, x - wide / 2, y - tall + 6, wide, tall)
     } else {
       ctx.fillStyle = fallen ? "#444" : "#e6c2a0"
       ctx.beginPath()

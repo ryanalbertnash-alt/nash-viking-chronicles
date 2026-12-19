@@ -5,6 +5,7 @@ import { counter } from "../src/shared/army.ts"
 import { usualLimit } from "../src/shared/limits.ts"
 import { reportSpeech } from "../src/shared/reports.ts"
 import { parseCommand } from "../src/shared/voice.ts"
+import { carPlayAllows, carPlaySnapshot } from "../src/shared/carplay.ts"
 import { createGame } from "../server/world.ts"
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -48,6 +49,10 @@ export async function runWorld() {
   assert(safetyLocked({ deviceKmh: 0, passengerConfirmed: true, previewing: true }), "preview stays navigation")
   assert(!safetyLocked({ deviceKmh: 15, passengerConfirmed: false, previewing: false }), "walking pace stays open")
   assert(!safetyLocked({ deviceKmh: 0, passengerConfirmed: false, previewing: false }), "parked stays open")
+  assert(carPlayAllows("map") && carPlayAllows("route") && carPlayAllows("maneuver"), "carplay is navigation")
+  assert(!carPlayAllows("battle") && !carPlayAllows("shop") && !carPlayAllows("village"), "carplay hides the game")
+  const car = carPlaySnapshot({ lat: 45.1, lng: -75.2, heading: 10, speed: 40, destination: "Ottawa", destLat: 45.4, destLng: -75.7, route: [[-75.2, 45.1], [-75.7, 45.4]], nextSay: "Turn left", nextMeters: 200, etaMin: 12 })
+  assert(car.destination === "Ottawa" && car.route.length === 2 && car.nextSay === "Turn left", "carplay snapshot")
   assert(counter("infantry", "cavalry") > 1, "spears hold riders")
   assert(counter("cavalry", "archer") > 1, "riders catch bows")
   assert(counter("archer", "infantry") > 1, "bows thin spears")

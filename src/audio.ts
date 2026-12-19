@@ -84,7 +84,8 @@ export function setDrivingAudio(next: boolean) {
 
 export function setMusicFaction(isGrog: boolean) {
   faction = isGrog ? "grog" : "viking"
-  if (current) current.playbackRate = isGrog ? 0.94 : 1
+  syncMusic()
+  applyMusic()
 }
 
 export function setMusicBattle(next: boolean) {
@@ -107,23 +108,24 @@ export function playSting(win: boolean) {
 }
 
 function scoreId() {
-  if (mode === "victory") return "victory-sting"
-  if (mode === "defeat") return "defeat-sting"
-  if (mode === "battle") return "battle"
-  if (mode === "march") return "march"
-  return "village"
+  const grog = faction === "grog"
+  if (mode === "victory") return grog ? "victory-sting-grog" : "victory-sting"
+  if (mode === "defeat") return grog ? "defeat-sting-grog" : "defeat-sting"
+  if (mode === "battle") return grog ? "battle-grog" : "battle"
+  if (mode === "march") return grog ? "march-grog" : "march"
+  return grog ? "village-grog" : "village"
 }
 
 function syncMusic() {
   if (!ctx || !musicBus) return
   const id = scoreId()
   if (currentId === id && current && !current.paused) {
-    current.playbackRate = faction === "grog" ? 0.94 : 1
+    current.playbackRate = 1
     return
   }
   if (!beds.has(id)) {
     const audio = new Audio(file(`audio/music/${id}.mp3`))
-    audio.loop = id !== "victory-sting" && id !== "defeat-sting"
+    audio.loop = !id.startsWith("victory-sting") && !id.startsWith("defeat-sting")
     audio.preload = "auto"
     const src = ctx.createMediaElementSource(audio)
     src.connect(musicBus)
@@ -134,8 +136,8 @@ function syncMusic() {
   if (current && current !== next) current.pause()
   current = next
   currentId = id
-  next.playbackRate = faction === "grog" ? 0.94 : 1
-  if (id === "victory-sting" || id === "defeat-sting") next.currentTime = 0
+  next.playbackRate = 1
+  if (id.startsWith("victory-sting") || id.startsWith("defeat-sting")) next.currentTime = 0
   void next.play().catch(() => {})
 }
 
