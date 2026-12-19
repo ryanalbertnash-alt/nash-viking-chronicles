@@ -308,6 +308,7 @@ img { max-width: 100%; display: block; }
 .hp { height: 6px; border-radius: 99px; background: #2a2118; overflow: hidden; }
 .hp span { display: block; height: 100%; background: linear-gradient(90deg, #8e2d24, #e2c07a); }
 .champ-row { display: grid; grid-template-columns: 64px 1fr; gap: 8px; }
+.champ-row > :only-child { grid-column: 1 / -1; }
 .champ-row img { width: 64px; height: 80px; object-fit: cover; border-radius: 8px; }
 .pips { display: flex; gap: 4px; }
 .pips i { width: 18px; height: 6px; border-radius: 99px; background: #2a2118; display: block; }
@@ -556,8 +557,8 @@ select.arm { width: 100%; min-height: 40px; font-size: 16px; background: #120e0b
 .b3-top span, .b3-target { color: var(--muted-ink); font-size: 12px; }
 .b3-phase { text-align: center; }
 .b3-phase strong { font-family: Cinzel, Palatino, serif; }
-.b3-controls { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
-.b3-controls button { min-height: 48px; flex: 1; }
+.b3-controls { padding-bottom: calc(10px + env(safe-area-inset-bottom)); flex-wrap: wrap; }
+.b3-controls button { min-height: 48px; flex: 1 1 8rem; min-width: 0; }
 .b3-target { margin: 0; padding: 0 12px; }
 .b3-end { position: absolute; left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); background: rgba(12,10,8,.92); border: 1px solid var(--gold); border-radius: 16px; padding: 14px; }
 .b3-end.loss { border-color: #e07060; }

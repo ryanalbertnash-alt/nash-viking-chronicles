@@ -62,6 +62,7 @@ class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate, CPM
             session?.cancelTrip()
             session = nil
             tripKey = ""
+            mapTemplate.hideTripPreviews()
             return
         }
 
@@ -78,17 +79,16 @@ class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate, CPM
             tripKey = key
         }
 
-        if let say = state.nextSay {
-            let maneuver = CPManeuver()
-            maneuver.instructionVariants = [say]
-            if let meters = state.nextMeters {
-                let eta = (state.etaMin ?? 1) * 60
-                maneuver.initialTravelEstimates = CPTravelEstimates(
-                    distanceRemaining: Measurement(value: meters, unit: UnitLength.meters),
-                    timeRemaining: eta
-                )
-            }
-            session?.upcomingManeuvers = [maneuver]
-        }
+        let say = state.nextSay ?? (state.rerouting ? "Finding the road again" : "Continue on the route")
+        let maneuver = CPManeuver()
+        maneuver.instructionVariants = [say]
+        let meters = state.nextMeters ?? 0
+        let eta = (state.etaMin ?? 1) * 60
+        maneuver.initialTravelEstimates = CPTravelEstimates(
+            distanceRemaining: Measurement(value: max(meters, 1), unit: UnitLength.meters),
+            timeRemaining: eta
+        )
+        session?.upcomingManeuvers = [maneuver]
+        // Spoken turns stay on the phone's navigation voice. CarPlay already plays that audio in the car.
     }
 }

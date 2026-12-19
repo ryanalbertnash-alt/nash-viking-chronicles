@@ -23,7 +23,7 @@ open ios/App/App.xcodeproj
 
 The first launch is portrait. The battle can turn sideways. Location, microphone, and speech prompts use the strings in `ios/App/App/Info.plist`.
 
-CarPlay is wired as a navigation-only scene: the map, the route, and turn-by-turn maneuvers. Battles, the shop, the village, and every other game screen stay on the phone. The iPhone archive still signs without `com.apple.developer.carplay-maps`. That entitlement is not in the project. After Apple grants it, add an entitlements file with `com.apple.developer.carplay-maps`, set `CODE_SIGN_ENTITLEMENTS` on the App target, enable the CarPlay Maps capability on the App ID, and ship a later build. Do not add the entitlement before Apple grants it, or signing fails. CarPlay audio already plays this app's sound through the car, including spoken turns.
+CarPlay is wired as a navigation-only scene: the map, the route, and turn-by-turn maneuvers. Battles, the shop, the village, and every other game screen stay on the phone. The iPhone archive still signs without `com.apple.developer.carplay-maps`. The Apple request and the signing changes after the grant are in `ios/CARPLAY.md`. Do not add the entitlement before Apple grants it, or signing fails. CarPlay audio already plays this app's sound through the car, including spoken turns.
 
 ## TestFlight from GitHub
 

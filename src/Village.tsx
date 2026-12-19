@@ -91,15 +91,19 @@ function paint(
   const t = frame / 60
   ctx.clearRect(0, 0, w, h)
   const sky = ctx.createLinearGradient(0, 0, 0, h)
-  sky.addColorStop(0, grog ? "#3a3428" : "#8fb56a")
-  sky.addColorStop(1, grog ? "#2a261c" : "#6a9a48")
+  sky.addColorStop(0, grog ? "#3a3428" : "#7eaa62")
+  sky.addColorStop(1, grog ? "#2a261c" : "#5d8f42")
   ctx.fillStyle = sky
   ctx.fillRect(0, 0, w, h)
 
-  for (let i = 0; i < 180; i++) {
-    ctx.fillStyle = grog ? (i % 2 ? "#3e4630" : "#4a4030") : (i % 2 ? "#5f8f45" : "#6ea250")
+  for (let i = 0; i < 420; i++) {
+    ctx.fillStyle = grog ? (i % 2 ? "#3e4630" : "#4a4030") : (i % 3 ? "#679a48" : "#78ad52")
+    ctx.fillRect((i * 73) % w, (i * 41) % h, 3, 2)
+  }
+  for (let i = 0; i < 90; i++) {
+    ctx.fillStyle = grog ? (i % 2 ? "#465038" : "#3a3428") : (i % 2 ? "#6aa34c" : "#5b9340")
     ctx.beginPath()
-    ctx.ellipse((i * 97) % w, (i * 53) % h, 18, 10, 0, 0, Math.PI * 2)
+    ctx.ellipse((i * 97) % w, (i * 53) % h, 22, 12, 0, 0, Math.PI * 2)
     ctx.fill()
   }
 
@@ -131,8 +135,12 @@ function paint(
   house(ctx, cx + rx * 0.22, cy - ry * 0.28, 58, 40, grog ? "#4a3828" : "#e0d0b4", grog ? "#2a2018" : "#a04834", false, false, t)
   house(ctx, cx - rx * 0.22, cy + ry * 0.22, 50, 36, grog ? "#3a2c20" : "#d2c2a6", grog ? "#241810" : "#7a3828", false, false, t)
   house(ctx, cx + rx * 0.28, cy + ry * 0.18, 46, 34, grog ? "#3a2c20" : "#c8b898", grog ? "#241810" : "#934030", false, false, t)
+  house(ctx, cx - rx * 0.08, cy - ry * 0.42, 44, 32, grog ? "#4a3828" : "#e6d4b6", grog ? "#2a2018" : "#9a4030", false, false, t)
+  house(ctx, cx + rx * 0.02, cy + ry * 0.38, 42, 30, grog ? "#3a2c20" : "#d8c8aa", grog ? "#241810" : "#8a3828", false, false, t)
+  stall(ctx, cx - 36, cy + 28, grog)
+  stall(ctx, cx + 28, cy + 34, grog)
 
-  church(ctx, cx + rx * 0.38, cy - ry * 0.42, grog, pulse === "shrine" || you.shrine > 0, t)
+  church(ctx, cx + rx * 0.38, cy - ry * 0.42, grog, true, t)
   if (you.forge > 0) forge(ctx, cx - rx * 0.42, cy + ry * 0.08, pulse === "forge", t)
   if (you.yard > 0) yard(ctx, cx + 8, cy + 18, you.yard, grog, pulse === "yard", t)
   plaza(ctx, cx, cy + 6, grog)
@@ -338,6 +346,19 @@ function yard(ctx: CanvasRenderingContext2D, x: number, y: number, level: number
     ctx.fill()
   }
   if (build) scaffold(ctx, x, y, t)
+}
+
+function stall(ctx: CanvasRenderingContext2D, x: number, y: number, grog: boolean) {
+  ctx.fillStyle = grog ? "#3a2a1c" : "#6a4428"
+  ctx.fillRect(x, y, 22, 12)
+  ctx.fillStyle = grog ? "#6a3030" : "#c45a32"
+  ctx.beginPath()
+  ctx.moveTo(x - 2, y)
+  ctx.lineTo(x + 11, y - 10)
+  ctx.lineTo(x + 24, y)
+  ctx.fill()
+  ctx.fillStyle = grog ? "#c4a06a" : "#e2c07a"
+  ctx.fillRect(x + 4, y + 4, 6, 5)
 }
 
 function plaza(ctx: CanvasRenderingContext2D, x: number, y: number, grog: boolean) {

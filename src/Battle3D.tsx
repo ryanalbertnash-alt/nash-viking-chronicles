@@ -82,7 +82,7 @@ export function Battle3D({
     const stage = el
     const scene = new THREE.Scene()
     scene.background = new THREE.Color("#14110e")
-    scene.fog = new THREE.Fog("#14110e", 18, 34)
+    scene.fog = new THREE.Fog("#1c1814", 24, 42)
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 80)
     camera.position.set(0.2, 7.4, 10.2)
     camera.lookAt(0, 0.55, 0.2)
@@ -92,7 +92,7 @@ export function Battle3D({
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.32
+    renderer.toneMappingExposure = 1.55
 
     const hemi = new THREE.HemisphereLight("#e6d3b0", "#2a2218", 0.95)
     scene.add(hemi)
@@ -107,8 +107,8 @@ export function Battle3D({
     key.shadow.camera.top = 8
     key.shadow.camera.bottom = -8
     scene.add(key)
-    const fill = new THREE.DirectionalLight("#8aa0b8", 0.35)
-    fill.position.set(6, 4, -3)
+    const fill = new THREE.DirectionalLight("#c5d0dc", 0.7)
+    fill.position.set(6, 5, 4)
     scene.add(fill)
     const fireLight = new THREE.PointLight("#ff7a32", 2.4, 12, 1.6)
     fireLight.position.set(-5.4, 1.4, 2.6)
@@ -165,7 +165,7 @@ export function Battle3D({
     }
 
     const pieces = new Map<string, THREE.Group>()
-    const standeeMats = new Map<string, THREE.MeshStandardMaterial>()
+    const standeeMats = new Map<string, THREE.MeshBasicMaterial>()
     for (const u of fighters) {
       const piece = makePiece(u)
       pieces.set(u.id, piece)
@@ -328,6 +328,10 @@ export function Battle3D({
       const h = Math.max(1, el.clientHeight)
       renderer.setSize(w, h, false)
       camera.aspect = w / h
+      const tall = camera.aspect < 0.85
+      camera.fov = tall ? 52 : 38
+      camera.position.set(0.2, tall ? 9.8 : 7.4, tall ? 14.4 : 10.2)
+      camera.lookAt(0, 0.55, 0.2)
       camera.updateProjectionMatrix()
     }
     fit()
@@ -456,13 +460,11 @@ export function Battle3D({
         if (tex && standee) {
           let mat = standeeMats.get(u.id)
           if (!mat) {
-            mat = new THREE.MeshStandardMaterial({
+            mat = new THREE.MeshBasicMaterial({
               map: tex,
               transparent: true,
               alphaTest: 0.35,
               side: THREE.DoubleSide,
-              roughness: 0.62,
-              metalness: 0.04,
             })
             standee.material = mat
             standeeMats.set(u.id, mat)
@@ -472,9 +474,7 @@ export function Battle3D({
             standee.scale.set(tall * aspect, tall, 1)
             standee.position.y = tall * 0.5 + 0.08
           }
-          if (u.flash > 0) mat.emissive = new THREE.Color("#6a1010")
-          else mat.emissive = new THREE.Color("#000000")
-          mat.emissiveIntensity = u.flash * 1.8
+          mat.color = u.flash > 0 ? new THREE.Color("#ffb0a8") : new THREE.Color("#ffffff")
         }
         const wpos = worldOf(u)
         piece.position.set(wpos.x, 0, wpos.z)
@@ -499,8 +499,10 @@ export function Battle3D({
         if (ring) ring.visible = focus.id === u.id && u.alive
       }
 
+      const tall = camera.aspect < 0.85
       camera.position.x = 0.2 + (Math.random() - 0.5) * shake
-      camera.position.y = 7.4 + (Math.random() - 0.5) * shake * 0.4
+      camera.position.y = (tall ? 9.8 : 7.4) + (Math.random() - 0.5) * shake * 0.4
+      camera.position.z = tall ? 14.4 : 10.2
       camera.lookAt(0, 0.55, 0.2)
       renderer.render(scene, camera)
 
@@ -688,7 +690,7 @@ function paintBoard(grog: boolean) {
   c.width = 1024
   c.height = 704
   const g = c.getContext("2d")!
-  g.fillStyle = "#2a241c"
+  g.fillStyle = "#3a3228"
   g.fillRect(0, 0, 1024, 704)
   for (let i = 0; i < 9000; i++) {
     const n = i % 5
