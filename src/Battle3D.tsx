@@ -92,8 +92,8 @@ export function Battle3D({
     scene.background = new THREE.Color("#8ec4ea")
     scene.fog = new THREE.Fog("#c5e2f4", 28, 48)
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 80)
-    camera.position.set(0.8, 6.0, 8.3)
-    camera.lookAt(0, 0.55, -1.85)
+    camera.position.set(0.8, 6.6, 9.1)
+    camera.lookAt(0, 0.72, -2.15)
 
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
     renderer.shadowMap.enabled = true
@@ -382,8 +382,8 @@ export function Battle3D({
       camera.aspect = w / h
       const tall = camera.aspect < 0.85
       camera.fov = tall ? 50 : 40
-      camera.position.set(tall ? 0.3 : 0.8, tall ? 6.4 : 6.0, tall ? 8.8 : 8.3)
-      camera.lookAt(0, 0.55, -1.85)
+      camera.position.set(tall ? 0.3 : 0.8, tall ? 6.8 : 6.6, tall ? 9.4 : 9.1)
+      camera.lookAt(0, 0.72, -2.15)
       camera.updateProjectionMatrix()
     }
     fit()
@@ -548,9 +548,9 @@ export function Battle3D({
 
       const tall = camera.aspect < 0.85
       camera.position.x = (tall ? 0.3 : 0.8) + (Math.random() - 0.5) * shake
-      camera.position.y = (tall ? 6.4 : 6.0) + (Math.random() - 0.5) * shake * 0.4
-      camera.position.z = tall ? 8.8 : 8.3
-      camera.lookAt(0, 0.55, -1.85)
+      camera.position.y = (tall ? 6.8 : 6.6) + (Math.random() - 0.5) * shake * 0.4
+      camera.position.z = tall ? 9.4 : 9.1
+      camera.lookAt(0, 0.72, -2.15)
       renderer.render(scene, camera)
       const hostLabels = labels.current
       if (hostLabels) {
@@ -863,8 +863,8 @@ function expand(battle: BattleResult, side: "atk" | "def", faction: Faction, cap
       hp: hero ? 42 : 22,
       maxHp: hero ? 42 : 22,
       alive: true,
-      x: (side === "atk" ? -0.54 : 0.54) + (slot % 2 === 0 ? (slot < 4 ? -0.14 : -0.06) : (slot < 4 ? 0.14 : 0.06)),
-      z: [-2.62, -1.92, -1.28, -0.7, -0.18, 0.28, 0.7, 1.08][slot] ?? (slot - 3.5) * 0.42,
+      x: (side === "atk" ? -0.58 : 0.58) + (slot % 2 === 0 ? (slot < 4 ? -0.2 : -0.08) : (slot < 4 ? 0.2 : 0.08)),
+      z: [-3.35, -2.5, -1.68, -0.92, -0.28, 0.12, 0.42, 0.68][slot] ?? (slot - 3.5) * 0.42,
       state: "idle",
       stateT: Math.random(),
       flash: 0,
