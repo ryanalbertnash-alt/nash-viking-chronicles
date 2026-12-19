@@ -150,11 +150,13 @@ export function WarMap({
           existing.remove()
           const marker = new maplibregl.Marker({ element: node, anchor }).setLngLat([lng, lat]).addTo(map)
           if (id === "me" || id.startsWith("ride:") || id.startsWith("march:")) node.style.zIndex = "1"
+          if (id.startsWith("town:") || id.startsWith("towns:")) node.style.zIndex = "3"
           marks.current.set(id, marker)
         }
         return
       }
       if (id === "me" || id.startsWith("ride:") || id.startsWith("march:")) node.style.zIndex = "1"
+      if (id.startsWith("town:") || id.startsWith("towns:")) node.style.zIndex = "3"
       marks.current.set(id, new maplibregl.Marker({ element: node, anchor }).setLngLat([lng, lat]).addTo(map))
     }
 
@@ -214,14 +216,16 @@ export function WarMap({
       if (p.id === you.id) continue
       const friend = you.friendIds.includes(p.id)
       const ride = riderHtml(p.faction ?? "viking", p.leaderArt, p.name, p.heading, p.speed, friend, `ride-${p.id}`, glance)
-      const spread = glance ? 0.0007 : 0.0042
+      const spread = glance ? 0.0009 : 0.0054
       const ring = 1 + Math.floor(rideN / 6)
       const angle = rideN * 2.4 + 0.6
-      put(`ride:${p.id}`, p.lng + Math.cos(angle) * spread * ring, p.lat + Math.sin(angle) * spread * ring * 0.78, ride, "center")
+      const spot = clearOfTowns(p.lng + Math.cos(angle) * spread * ring, p.lat + Math.sin(angle) * spread * ring * 0.78, towns, glance)
+      put(`ride:${p.id}`, spot.lng, spot.lat, ride, "center")
       rideN += 1
     }
     const face = you.champions[0]?.art ?? null
-    put("me", pos.lng, pos.lat, riderHtml(you.faction ?? "viking", face, you.name, pos.heading, speed, false, "me", glance), "center")
+    const meSpot = clearOfTowns(pos.lng, pos.lat, towns, glance)
+    put("me", meSpot.lng, meSpot.lat, riderHtml(you.faction ?? "viking", face, you.name, pos.heading, speed, false, "me", glance), "center")
     for (const march of world.marches ?? []) {
       const t = Math.min(1, Math.max(0, (Date.now() - march.startedAt) / Math.max(1000, march.arriveAt - march.startedAt)))
       const lat = march.fromLat + (march.toLat - march.fromLat) * t
@@ -259,6 +263,22 @@ export function WarMap({
   }, [world, places, you.id, you.friendIds, you.faction, booted, pos.lat, pos.lng, pos.heading, speed, moving, locked])
 
   return <div className={`map-wrap ${moving ? "map-drive" : ""} ${moving || locked ? "map-glance" : ""}`}><div ref={host} className="map" /></div>
+}
+
+function clearOfTowns(lng: number, lat: number, towns: { lng: number; lat: number }[], glance: boolean) {
+  const gap = glance ? 0.0011 : 0.0034
+  let nextLng = lng
+  let nextLat = lat
+  for (const town of towns) {
+    const dx = nextLng - town.lng
+    const dy = nextLat - town.lat
+    const dist = Math.hypot(dx, dy)
+    if (dist >= gap) continue
+    const angle = dist < 0.00001 ? 0.9 : Math.atan2(dy, dx)
+    nextLng = town.lng + Math.cos(angle) * gap
+    nextLat = town.lat + Math.sin(angle) * gap * 0.82
+  }
+  return { lng: nextLng, lat: nextLat }
 }
 
 function bucket(lng: number, lat: number, cell: number) {

@@ -92,8 +92,8 @@ export function Battle3D({
     scene.background = new THREE.Color("#8ec4ea")
     scene.fog = new THREE.Fog("#c5e2f4", 28, 48)
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 80)
-    camera.position.set(1.0, 5.7, 8.0)
-    camera.lookAt(0, 0.85, 0.1)
+    camera.position.set(0.8, 6.0, 8.3)
+    camera.lookAt(0, 0.6, -1.45)
 
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
     renderer.shadowMap.enabled = true
@@ -382,8 +382,8 @@ export function Battle3D({
       camera.aspect = w / h
       const tall = camera.aspect < 0.85
       camera.fov = tall ? 50 : 40
-      camera.position.set(tall ? 0.4 : 1.0, tall ? 6.1 : 5.7, tall ? 8.4 : 8.0)
-      camera.lookAt(0, 0.85, 0.1)
+      camera.position.set(tall ? 0.3 : 0.8, tall ? 6.4 : 6.0, tall ? 8.8 : 8.3)
+      camera.lookAt(0, 0.6, -1.45)
       camera.updateProjectionMatrix()
     }
     fit()
@@ -547,10 +547,10 @@ export function Battle3D({
       }
 
       const tall = camera.aspect < 0.85
-      camera.position.x = (tall ? 0.4 : 1.0) + (Math.random() - 0.5) * shake
-      camera.position.y = (tall ? 6.1 : 5.7) + (Math.random() - 0.5) * shake * 0.4
-      camera.position.z = tall ? 8.4 : 8.0
-      camera.lookAt(0, 0.85, 0.1)
+      camera.position.x = (tall ? 0.3 : 0.8) + (Math.random() - 0.5) * shake
+      camera.position.y = (tall ? 6.4 : 6.0) + (Math.random() - 0.5) * shake * 0.4
+      camera.position.z = tall ? 8.8 : 8.3
+      camera.lookAt(0, 0.6, -1.45)
       renderer.render(scene, camera)
       const hostLabels = labels.current
       if (hostLabels) {
@@ -853,8 +853,8 @@ function expand(battle: BattleResult, side: "atk" | "def", faction: Faction, cap
       hp: hero ? 42 : 22,
       maxHp: hero ? 42 : 22,
       alive: true,
-      x: side === "atk" ? -0.5 : 0.5,
-      z: (slot - 3.5) * 0.42,
+      x: (side === "atk" ? -0.52 : 0.52) + (slot % 2 === 0 ? -0.07 : 0.07),
+      z: [-2.2, -1.62, -1.08, -0.58, -0.12, 0.3, 0.68, 1.02][slot] ?? (slot - 3.5) * 0.42,
       state: "idle",
       stateT: Math.random(),
       flash: 0,

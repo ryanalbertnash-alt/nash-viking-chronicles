@@ -304,6 +304,15 @@ function buildTown(root: THREE.Group, look: TownLook) {
   for (const [x, z] of [[-1.9, -0.4], [1.8, -0.8], [-2.6, 2.4], [2.4, 2.3], [-0.8, 1.5], [0.9, -1.8], [3.2, 0.4], [-3.4, 0.8]] as const) barrel(root, x, z)
   woodpile(root, -2.2, -1.6)
   woodpile(root, 2.1, -1.9)
+  place(root, cart(), -1.1, -2.4, false)
+  place(root, cart(), 1.4, 2.6, false)
+  rack(root, -3.6, -0.8)
+  rack(root, 3.5, 0.6)
+  pen(root, -4.0, 2.6, grog)
+  pen(root, 4.1, -2.2, grog)
+  banner(root, -0.9, 0.2, grog ? "#6a3020" : "#2f5f8a")
+  banner(root, 0.8, -0.6, grog ? "#8a4030" : "#c45032")
+  banner(root, 2.2, 0.3, "#e0c36a")
 }
 
 function place(root: THREE.Group, obj: THREE.Object3D, x: number, z: number, pulse: boolean) {
@@ -361,10 +370,13 @@ function longhouse(w: number, d: number, h: number, grog: boolean, hall: boolean
   braceR.rotation.z = -0.55
   g.add(braceR)
   const roofMat = new THREE.MeshStandardMaterial({ map: thatchTexture(grog, hall), roughness: 0.92, side: THREE.DoubleSide })
-  const roof = new THREE.Mesh(gableRoof(w + 0.46, d + 0.4, 0.98), roofMat)
+  const roof = new THREE.Mesh(gableRoof(w + 0.52, d + 0.46, 1.08), roofMat)
   roof.position.y = h + 0.1
   roof.castShadow = true
   g.add(roof)
+  const eave = new THREE.Mesh(new THREE.BoxGeometry(w + 0.56, 0.1, d + 0.5), new THREE.MeshStandardMaterial({ color: grog ? "#6a4630" : "#c4843a", roughness: 0.95 }))
+  eave.position.y = h + 0.12
+  g.add(eave)
   const ridge = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, 0.08, 0.1), timber)
   ridge.position.set(0, h + 1.1, 0)
   g.add(ridge)
@@ -549,6 +561,21 @@ function palisade(root: THREE.Group, radius: number, level: number, grog: boolea
     for (let i = 0; i < stakes; i++) {
       const a = (i / stakes) * Math.PI * 2
       if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < gateGap) continue
+      const stoneSection = i % 20 < 6
+      if (stoneSection) {
+        if (i % 3 !== 0) continue
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.05, 0.34), stoneMat)
+        seg.position.set(Math.cos(a) * radius, 0.52, Math.sin(a) * radius)
+        seg.rotation.y = -a
+        seg.castShadow = true
+        if (pulse) seg.userData.pulse = true
+        root.add(seg)
+        const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.36), stoneMat)
+        merlon.position.set(Math.cos(a) * radius, 1.16, Math.sin(a) * radius)
+        merlon.rotation.y = -a
+        root.add(merlon)
+        continue
+      }
       const stakeH = h + ((i * 7) % 5) * 0.04
       const stake = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.115, stakeH, 5), timber)
       stake.position.set(Math.cos(a) * radius, stakeH / 2, Math.sin(a) * radius)
@@ -563,9 +590,9 @@ function palisade(root: THREE.Group, radius: number, level: number, grog: boolea
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2
     if (i === 0) continue
-    watchtower(root, Math.cos(a) * radius, Math.sin(a) * radius, h, mat, grog, stone)
+    watchtower(root, Math.cos(a) * radius, Math.sin(a) * radius, h, stone ? stoneMat : stoneMat, grog, true)
   }
-  gatehouse(root, radius, h, mat, grog, stone)
+  gatehouse(root, radius, h, stoneMat, grog, true)
 }
 
 function watchtower(root: THREE.Group, x: number, z: number, h: number, mat: THREE.Material, grog: boolean, stone: boolean) {
@@ -650,14 +677,17 @@ function thatchTexture(grog: boolean, hall: boolean) {
   c.width = 256
   c.height = 256
   const g = c.getContext("2d")!
-  g.fillStyle = grog ? "#5a3a28" : hall ? "#b56a28" : "#c47a32"
+  g.fillStyle = grog ? "#6a4a28" : hall ? "#c4923a" : "#d4a24a"
   g.fillRect(0, 0, 256, 256)
-  for (let y = 0; y < 256; y += 8) {
-    g.fillStyle = y % 16 === 0 ? "rgba(90,48,18,0.55)" : "rgba(232,176,84,0.35)"
-    g.fillRect(0, y, 256, 4)
-    g.strokeStyle = "rgba(70,36,12,0.45)"
+  for (let y = 0; y < 256; y += 6) {
+    for (let x = 0; x < 256; x += 10) {
+      const shade = ((x * 3 + y * 5) % 7)
+      g.fillStyle = shade < 2 ? "#8a5a22" : shade < 4 ? "#e0b45a" : "#c48a32"
+      g.fillRect(x + ((y / 6) % 2) * 4, y, 8, 5)
+    }
+    g.strokeStyle = "rgba(90,50,16,0.35)"
     g.beginPath()
-    g.moveTo(0, y + 4)
+    g.moveTo(0, y + 5)
     g.lineTo(256, y + 5)
     g.stroke()
   }
@@ -806,38 +836,108 @@ function rock(root: THREE.Group, x: number, z: number, s: number) {
 function tree(root: THREE.Group, x: number, z: number, scale: number, grog: boolean) {
   const g = new THREE.Group()
   const bark = new THREE.MeshStandardMaterial({ color: "#5a3a20", roughness: 0.86 })
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.15, 1.55, 7), bark)
-  trunk.position.y = 0.78
+  const pine = Math.abs(Math.round(x * 2 + z)) % 3 === 0
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.14, pine ? 1.7 : 1.45, 7), bark)
+  trunk.position.y = pine ? 0.85 : 0.72
   trunk.castShadow = true
   g.add(trunk)
-  for (const [bx, by, bz, rz] of [[-0.22, 1.15, 0.05, 0.7], [0.24, 1.28, -0.08, -0.65], [0.04, 1.42, 0.18, 0.2]] as const) {
-    const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.04, 0.55, 5), bark)
-    branch.position.set(bx, by, bz)
-    branch.rotation.z = rz
-    g.add(branch)
-  }
   const greens = grog ? ["#2c4a28", "#3a5a30", "#243e24", "#466440"] : ["#2a742e", "#3d9636", "#4eae40", "#1f6428", "#63b848", "#347e32", "#78c454"]
-  const clumps: [number, number, number, number, number][] = [
-    [0, 1.42, 0, 0.48, 0.72], [-0.42, 1.52, 0.12, 0.32, 0.62], [0.44, 1.48, -0.1, 0.3, 0.6],
-    [0.1, 1.82, 0.06, 0.3, 0.58], [-0.2, 1.22, -0.28, 0.26, 0.55], [0.26, 1.26, 0.3, 0.24, 0.52],
-    [-0.32, 1.74, -0.08, 0.24, 0.5], [0.18, 1.66, -0.26, 0.22, 0.5], [0.02, 2.08, 0.02, 0.22, 0.48],
-    [-0.12, 1.9, 0.2, 0.2, 0.46], [0.3, 1.92, 0.12, 0.18, 0.44], [-0.36, 1.38, 0.22, 0.2, 0.48],
-  ]
-  clumps.forEach(([cx, cy, cz, r, sy], i) => {
-    const crown = new THREE.Mesh(
-      new THREE.SphereGeometry(r, 7, 6),
-      new THREE.MeshStandardMaterial({ color: greens[(Math.abs(Math.round(x * 5 + z)) + i) % greens.length], roughness: 0.92 }),
-    )
-    crown.position.set(cx, cy, cz)
-    crown.scale.set(1.15, sy, 1.08)
-    crown.castShadow = true
-    g.add(crown)
-  })
+  if (pine) {
+    for (let i = 0; i < 4; i++) {
+      const crown = new THREE.Mesh(
+        new THREE.ConeGeometry(0.72 - i * 0.12, 0.7, 8),
+        new THREE.MeshStandardMaterial({ color: greens[(Math.abs(Math.round(x + z)) + i) % greens.length], roughness: 0.9 }),
+      )
+      crown.position.y = 1.15 + i * 0.38
+      crown.castShadow = true
+      g.add(crown)
+    }
+  } else {
+    for (const [bx, by, bz, rz] of [[-0.28, 1.05, 0.06, 0.85], [0.3, 1.18, -0.1, -0.8], [0.02, 1.32, 0.22, 0.15], [-0.1, 1.4, -0.2, -0.3]] as const) {
+      const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 0.62, 5), bark)
+      branch.position.set(bx, by, bz)
+      branch.rotation.z = rz
+      g.add(branch)
+    }
+    for (let i = 0; i < 18; i++) {
+      const a = i * 1.7
+      const r = 0.16 + (i % 4) * 0.05
+      const crown = new THREE.Mesh(
+        new THREE.SphereGeometry(r, 6, 5),
+        new THREE.MeshStandardMaterial({ color: greens[(Math.abs(Math.round(x * 5 + z)) + i) % greens.length], roughness: 0.94 }),
+      )
+      crown.position.set(Math.cos(a) * (0.18 + (i % 5) * 0.08), 1.35 + (i % 6) * 0.12, Math.sin(a) * (0.16 + (i % 4) * 0.07))
+      crown.scale.set(1.2, 0.7, 1.05)
+      crown.castShadow = true
+      g.add(crown)
+    }
+  }
   g.position.set(x, 0, z)
   g.rotation.y = x * 0.7 + z
-  g.rotation.z = ((Math.round(x * 3) % 5) - 2) * 0.03
   g.scale.setScalar(scale)
   root.add(g)
+}
+
+function cart() {
+  const g = new THREE.Group()
+  const bed = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, 0.5), new THREE.MeshStandardMaterial({ color: "#7a5230" }))
+  bed.position.y = 0.32
+  bed.castShadow = true
+  g.add(bed)
+  for (const z of [-0.28, 0.28]) {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.06, 10), new THREE.MeshStandardMaterial({ color: "#3a2818" }))
+    wheel.rotation.x = Math.PI / 2
+    wheel.position.set(0.1, 0.16, z)
+    g.add(wheel)
+  }
+  const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.05, 0.05), new THREE.MeshStandardMaterial({ color: "#6a4424" }))
+  shaft.position.set(0.7, 0.28, 0)
+  g.add(shaft)
+  return g
+}
+
+function rack(root: THREE.Group, x: number, z: number) {
+  for (const dx of [-0.35, 0.35]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.9, 6), new THREE.MeshStandardMaterial({ color: "#5a3a22" }))
+    post.position.set(x + dx, 0.45, z)
+    root.add(post)
+  }
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.04, 0.04), new THREE.MeshStandardMaterial({ color: "#6a4424" }))
+  bar.position.set(x, 0.82, z)
+  root.add(bar)
+  for (let i = 0; i < 3; i++) {
+    const hide = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.28, 0.04), new THREE.MeshStandardMaterial({ color: i % 2 ? "#8a5a32" : "#c4a06a" }))
+    hide.position.set(x - 0.22 + i * 0.22, 0.62, z)
+    root.add(hide)
+  }
+}
+
+function pen(root: THREE.Group, x: number, z: number, grog: boolean) {
+  const rail = new THREE.MeshStandardMaterial({ color: "#6a4424" })
+  for (const [dx, dz, w, d] of [[0, -0.45, 1.1, 0.05], [0, 0.45, 1.1, 0.05], [-0.55, 0, 0.05, 0.9], [0.55, 0, 0.05, 0.9]] as const) {
+    const fence = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), rail)
+    fence.position.set(x + dx, 0.28, z + dz)
+    root.add(fence)
+  }
+  for (let i = 0; i < 3; i++) {
+    const beast = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 7, 6),
+      new THREE.MeshStandardMaterial({ color: grog ? "#6a5a40" : i === 1 ? "#d8d0c4" : "#8a6a48", roughness: 0.9 }),
+    )
+    beast.position.set(x - 0.22 + i * 0.22, 0.18, z + (i % 2) * 0.1)
+    beast.scale.set(1.3, 0.8, 0.9)
+    beast.castShadow = true
+    root.add(beast)
+  }
+}
+
+function banner(root: THREE.Group, x: number, z: number, cloth: string) {
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 1.5, 6), new THREE.MeshStandardMaterial({ color: "#5a3a22" }))
+  pole.position.set(x, 0.75, z)
+  root.add(pole)
+  const flag = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.28, 0.03), new THREE.MeshStandardMaterial({ color: cloth, side: THREE.DoubleSide }))
+  flag.position.set(x + 0.22, 1.28, z)
+  root.add(flag)
 }
 
 function woodpile(root: THREE.Group, x: number, z: number) {
