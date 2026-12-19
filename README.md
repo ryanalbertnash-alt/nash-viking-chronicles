@@ -74,7 +74,7 @@ Terrain is OpenStreetMap. No API key. The dark grade is a filter on those tiles.
 
 ## Sound
 
-Music beds are original. The 24 champions each have five spoken lines, made with eSpeak NG, and Grogs are pitched down. Battle hits, the chop, and the coins are Kenney's CC0 packs. Horns, drums, oars, and the roar were made for this game. Credits are in `public/audio/CREDITS.md`. Music ducks under any voice, and it sits lower while the car is moving.
+Music beds are original arrangements of real recorded instruments and real human chant. The Nash clan village, march, battle, victory, and defeat scores use drums, horns, strings, and choir. The Grogs have their own lower beds, and the Grog battle is a heavy army march. The 24 champions each have five spoken lines, made with eSpeak NG, and Grogs are pitched down. Battle hits, the chop, and the coins are Kenney's CC0 packs. Horns, drums, oars, and the roar were made for this game. Credits are in `public/audio/CREDITS.md`. Music ducks under any voice, and it sits lower while the car is moving.
 
 ## Art
 

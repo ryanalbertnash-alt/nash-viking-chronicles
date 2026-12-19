@@ -2,16 +2,33 @@
 
 ## Music
 
-The live score is original music synthesized for this game and stored in the repo. It is not copied from a recording, a game, or a folk archive. No royalty is due.
+Every live music bed is an original arrangement made for this game. The notes, rhythms, and mixes were written here in `scripts/make-real-music.py`. The sounds themselves are real recorded performances, not oscillators, chiptune, or a General MIDI soundfont:
 
-- `village.mp3` — slow drone, a plucked line, a soft drum, and a low chant.
-- `march.mp3` — marching drums and horns for the map and the road.
-- `battle.mp3` — fast war drums, horn stabs, and a throat-singing style chant.
-- `victory-sting.mp3` and `defeat-sting.mp3` — the result.
+- French horn, tenor trombone, tuba, cello, violin, bass drum, snare, and timpani come from Versilian Studios’ VSCO 2 Community Edition, recorded by Sam Gossner and Simon Dalzell. License: CC0 1.0. https://github.com/sgossner/VSCO-2-CE and https://versilian-studios.com/vsco-community/
+- The choir is real human Gregorian chant sung by Membeth and released into the public domain on Wikimedia Commons: `Johannes.Hymnus.ogg`, `Veni.creator.spiritus.ogg`, `Ostersequenz.ogg`, `Puer.natus.est.ogg`, `Rorate.ogg`, `Dies.irae.ogg`, and `Ecce.lignum.Crucis.ogg`.
 
-Grogs play the same beds a little slower. The volume slider and the mute cover the score, the effects, and the voices together. Any spoken line ducks the music.
+No audio was taken from Ryan’s reference videos. Those videos were style guides only:
 
-Earlier original beds are still in this folder (`explore-viking.mp3`, `explore-grog.mp3`, `battle-viking.mp3`, `battle-grog.mp3`, `victory.mp3`, `defeat.mp3`). The live game does not play them. They are not from Warhammer or any other game.
+- Nash Viking clan: the two Stormborn Chants videos, for epic Viking war chants, drums, horns, and choir.
+- Grogs: the Lord of the Rings epic battle music mix, for dark heavy war music.
+- Grog battle: “Orcs march on Minas Tirith,” for a heavy army marching to war.
+
+Nash Viking clan, live beds:
+
+- `village.mp3` — slow real drums, cello, horn, and human chant for the hall.
+- `march.mp3` — marching bass drum and snare, horn line, cello, and chant.
+- `battle.mp3` — faster war drums, horn calls, strings, and chant.
+- `victory-sting.mp3` and `defeat-sting.mp3` — rising or falling horns, cello, and chant.
+
+Grog beds, lower and heavier, with tuba, trombone, pounding drums, and darker chant:
+
+- `village-grog.mp3`, `march-grog.mp3`
+- `battle-grog.mp3` — a heavy Grog army march: bass drum, snare, timpani, tuba, trombone, horn, and low chant.
+- `victory-sting-grog.mp3` and `defeat-sting-grog.mp3`
+
+The volume slider and the mute cover the score, the effects, and the voices together. Any spoken line ducks the music.
+
+Earlier original beds are still in this folder (`explore-viking.mp3`, `explore-grog.mp3`, `battle-viking.mp3`, `victory.mp3`, `defeat.mp3`). The live game does not play them. They are not from Warhammer or any other game. The old `battle-grog.mp3` was replaced by the new Grog battle bed of the same name.
 
 ## Places
 

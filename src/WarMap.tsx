@@ -8,12 +8,11 @@ if (typeof gl.setWorkerUrl === "function") gl.setWorkerUrl(workerUrl)
 else gl.workerUrl = workerUrl
 import { asset } from "@/art"
 import { apiUrl } from "@/native.ts"
-import { haversine } from "@/shared/geo.ts"
 import { TRADING_POSTS } from "@/shared/posts.ts"
 import { REPORT_INFO } from "@/shared/reports.ts"
 import type { PrivateYou, PublicTown, PublicWorld } from "@/shared/types.ts"
 
-const STYLE = "https://tiles.openfreemap.org/styles/dark"
+const STYLE = "https://tiles.openfreemap.org/styles/liberty"
 
 export function WarMap({
   you,
@@ -132,9 +131,9 @@ export function WarMap({
       zoom: moving ? 15.5 : 13.4,
       pitch: moving ? 50 : 0,
       duration: reduce ? 0 : 700,
-      padding: { top: 72, bottom: 150, left: 16, right: 16 },
+      padding: { top: 72, bottom: moving || locked ? 150 : 280, left: 16, right: 16 },
     })
-  }, [pos, follow, moving, booted])
+  }, [pos, follow, moving, locked, booted])
 
   useEffect(() => {
     const map = mapRef.current
@@ -151,11 +150,13 @@ export function WarMap({
           existing.remove()
           const marker = new maplibregl.Marker({ element: node, anchor }).setLngLat([lng, lat]).addTo(map)
           if (id === "me" || id.startsWith("ride:") || id.startsWith("march:")) node.style.zIndex = "1"
+          if (id.startsWith("town:") || id.startsWith("towns:")) node.style.zIndex = "3"
           marks.current.set(id, marker)
         }
         return
       }
       if (id === "me" || id.startsWith("ride:") || id.startsWith("march:")) node.style.zIndex = "1"
+      if (id.startsWith("town:") || id.startsWith("towns:")) node.style.zIndex = "3"
       marks.current.set(id, new maplibregl.Marker({ element: node, anchor }).setLngLat([lng, lat]).addTo(map))
     }
 
@@ -210,20 +211,21 @@ export function WarMap({
         put(`halls:${key}`, p.homeLng, p.homeLat, node, "bottom")
       }
     }
+    let rideN = 0
     for (const p of others) {
       if (p.id === you.id) continue
-      const away = haversine({ lat: p.lat, lng: p.lng }, { lat: p.homeLat, lng: p.homeLng })
-      if (away > 80 || p.speed > 3) {
-        const friend = you.friendIds.includes(p.id)
-        const ride = riderHtml(p.faction ?? "viking", p.leaderArt, p.name, p.heading, p.speed, friend, `ride-${p.id}`, glance)
-        put(`ride:${p.id}`, p.lng, p.lat, ride, "center")
-      }
+      const friend = you.friendIds.includes(p.id)
+      const ride = riderHtml(p.faction ?? "viking", p.leaderArt, p.name, p.heading, p.speed, friend, `ride-${p.id}`, glance)
+      const spread = glance ? 0.0009 : 0.0054
+      const ring = 1 + Math.floor(rideN / 6)
+      const angle = rideN * 2.4 + 0.6
+      const spot = clearOfTowns(p.lng + Math.cos(angle) * spread * ring, p.lat + Math.sin(angle) * spread * ring * 0.78, towns, glance)
+      put(`ride:${p.id}`, spot.lng, spot.lat, ride, "center")
+      rideN += 1
     }
-    const homeGap = haversine(pos, { lat: you.homeLat, lng: you.homeLng })
-    if (homeGap > 40 || speed > 3) {
-      const face = you.champions[0]?.art ?? null
-      put("me", pos.lng, pos.lat, riderHtml(you.faction ?? "viking", face, you.name, pos.heading, speed, false, "me", glance), "center")
-    }
+    const face = you.champions[0]?.art ?? null
+    const meSpot = clearOfTowns(pos.lng, pos.lat, towns, glance)
+    put("me", meSpot.lng, meSpot.lat, riderHtml(you.faction ?? "viking", face, you.name, pos.heading, speed, false, "me", glance), "center")
     for (const march of world.marches ?? []) {
       const t = Math.min(1, Math.max(0, (Date.now() - march.startedAt) / Math.max(1000, march.arriveAt - march.startedAt)))
       const lat = march.fromLat + (march.toLat - march.fromLat) * t
@@ -261,6 +263,22 @@ export function WarMap({
   }, [world, places, you.id, you.friendIds, you.faction, booted, pos.lat, pos.lng, pos.heading, speed, moving, locked])
 
   return <div className={`map-wrap ${moving ? "map-drive" : ""} ${moving || locked ? "map-glance" : ""}`}><div ref={host} className="map" /></div>
+}
+
+function clearOfTowns(lng: number, lat: number, towns: { lng: number; lat: number }[], glance: boolean) {
+  const gap = glance ? 0.0016 : 0.0062
+  let nextLng = lng
+  let nextLat = lat
+  for (const town of towns) {
+    const dx = nextLng - town.lng
+    const dy = nextLat - town.lat
+    const dist = Math.hypot(dx, dy)
+    if (dist >= gap) continue
+    const angle = dist < 0.00001 ? 0.9 : Math.atan2(dy, dx)
+    nextLng = town.lng + Math.cos(angle) * gap
+    nextLat = town.lat + Math.sin(angle) * gap * 0.82
+  }
+  return { lng: nextLng, lat: nextLat }
 }
 
 function bucket(lng: number, lat: number, cell: number) {
@@ -301,23 +319,15 @@ function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c)
 }
 
+function standeeFromArt(art: string | null, faction: string) {
+  const id = art?.match(/champions\/([a-z0-9]+)/)?.[1]
+  if (id) return `standees/${id}.png`
+  return faction === "grog" ? "standees/gorgrath.png" : "standees/ryan.png"
+}
+
 function riderHtml(faction: string, art: string | null, name: string, heading: number, speed: number, friend: boolean, sig: string, glance = false) {
-  if (glance) {
-    return nodeOf(`<div class="mount-token glance ${faction} ${friend ? "friend" : ""}" data-sig="${sig}:glance" data-heading="${heading}"><div class="puck"><i></i></div></div>`)
-  }
   const gait = speed > 40 ? "gallop" : speed > 4 ? "trot" : "still"
-  const mount = faction === "grog" ? monsterSvg(name) : horseSvg()
-  const face = art ? `<img class="face" alt="" src="${asset(art)}" />` : ""
-  return nodeOf(`<div class="mount-token ${faction} ${gait} ${friend ? "friend" : ""}" data-sig="${sig}:${gait}:${faction}" data-heading="${heading}"><div class="bob">${face}${mount}</div><div class="label">${escapeHtml(name)}</div></div>`)
+  const fig = `<img class="standee" alt="" src="${asset(standeeFromArt(art, faction))}" />`
+  return nodeOf(`<div class="mount-token painted ${glance ? "glance" : ""} ${faction} ${gait} ${friend ? "friend" : ""}" data-sig="${sig}:${gait}:${faction}:${glance ? "g" : "p"}" data-heading="${heading}"><div class="bob">${fig}<i class="base"></i></div>${glance ? "" : `<div class="label">${escapeHtml(name)}</div>`}</div>`)
 }
 
-function horseSvg() {
-  return `<svg class="beast" viewBox="0 0 64 40" aria-hidden="true"><path fill="#6b3e22" d="M8 26c2-8 8-14 16-14 2 0 4 2 6 2 6 0 8-6 14-6 4 0 8 4 8 8 0 2-2 4-2 6 4 2 6 6 6 8H44c-1 4-4 6-8 6h-4l-2 6h-6l2-6H14l-2 6H6l2-6H4c0-4 2-8 4-8z"/><circle cx="50" cy="14" r="2" fill="#1a120c"/><path fill="#3a2414" d="M18 28l-4 8M30 28l-2 8M40 28l2 8"/></svg>`
-}
-
-function monsterSvg(name: string) {
-  const n = [...name].reduce((s, c) => s + c.charCodeAt(0), 0) % 3
-  if (n === 0) return `<svg class="beast" viewBox="0 0 64 40" aria-hidden="true"><path fill="#5a4632" d="M6 24c4-10 14-14 24-12 6 1 10-4 16-2 6 2 10 8 8 12 4 2 6 6 4 10H12c-4-2-8-6-6-8z"/><circle cx="46" cy="16" r="2" fill="#e2c07a"/><path fill="#c45a32" d="M50 18l8 2-8 4z"/></svg>`
-  if (n === 1) return `<svg class="beast" viewBox="0 0 64 40" aria-hidden="true"><path fill="#3d3a3a" d="M10 22c2-8 12-12 20-10 4 1 6-6 12-4 8 2 12 10 8 16 6 2 8 8 4 10H14c-6 0-10-6-4-12z"/><circle cx="44" cy="16" r="2" fill="#e07060"/><path fill="#222" d="M16 24l-2 10M28 24l0 10M40 24l2 10"/></svg>`
-  return `<svg class="beast" viewBox="0 0 72 48" aria-hidden="true"><path fill="#4a5a34" d="M8 30c4-14 18-20 30-16 8 2 12-8 20-4 8 4 10 14 6 18 6 4 8 10 2 12H16c-8 0-12-6-8-10z"/><circle cx="52" cy="18" r="3" fill="#111"/><path fill="#6a3030" d="M58 20l12 4-12 6z"/></svg>`
-}

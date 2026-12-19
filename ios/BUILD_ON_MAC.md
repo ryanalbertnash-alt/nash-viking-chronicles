@@ -23,6 +23,8 @@ open ios/App/App.xcodeproj
 
 The first launch is portrait. The battle can turn sideways. Location, microphone, and speech prompts use the strings in `ios/App/App/Info.plist`.
 
+CarPlay is wired as a navigation-only scene: the map, the route, and turn-by-turn maneuvers. Battles, the shop, the village, and every other game screen stay on the phone. The iPhone archive still signs without `com.apple.developer.carplay-maps`. The Apple request and the signing changes after the grant are in `ios/CARPLAY.md`. Do not add the entitlement before Apple grants it, or signing fails. CarPlay audio already plays this app's sound through the car, including spoken turns.
+
 ## TestFlight from GitHub
 
 The workflow is `.github/workflows/ios-testflight.yml`. It runs on a push of a `v*` tag, or when you start it by hand from the Actions tab. It is skipped until these repository secrets exist.
