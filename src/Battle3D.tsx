@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import * as THREE from "three"
 import { asset } from "@/art"
+import { makeFigure, poseFigure } from "@/figures"
 import { playSfx } from "@/audio"
 import { Button } from "@/components/ui/button"
 import { championClass } from "@/shared/army.ts"
@@ -92,8 +93,8 @@ export function Battle3D({
     scene.background = new THREE.Color("#8ec4ea")
     scene.fog = new THREE.Fog("#c5e2f4", 28, 48)
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 80)
-    camera.position.set(0.4, 6.2, 8.6)
-    camera.lookAt(0, 0.7, 0.1)
+    camera.position.set(3.6, 4.4, 5.4)
+    camera.lookAt(0, 0.55, 0)
 
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
     renderer.shadowMap.enabled = true
@@ -155,6 +156,7 @@ export function Battle3D({
     const textures = new Map<string, THREE.Texture>()
     const loader = new THREE.TextureLoader()
     const ids = [...new Set(fighters.map((u) => u.art))]
+    stage.dataset.ready = "yes"
     let pending = ids.length
     const markReady = () => {
       pending -= 1
@@ -381,8 +383,8 @@ export function Battle3D({
       camera.aspect = w / h
       const tall = camera.aspect < 0.85
       camera.fov = tall ? 52 : 38
-      camera.position.set(0.4, tall ? 8.6 : 6.2, tall ? 12.2 : 8.6)
-      camera.lookAt(0, 0.7, 0.1)
+      camera.position.set(tall ? 2.4 : 3.6, tall ? 6.6 : 4.4, tall ? 8.8 : 5.4)
+      camera.lookAt(0, 0.55, 0)
       camera.updateProjectionMatrix()
     }
     fit()
@@ -442,7 +444,7 @@ export function Battle3D({
           u.state = ranged ? "shoot" : "attack"
           u.stateT = 0
         } else if (foe) {
-          const step = (u.state === "run" && cd.charge > 3.6 ? 0.72 : 0.42) * dt
+          const step = (u.state === "run" && cd.charge > 3.6 ? 1.2 : 0.95) * dt
           u.x += Math.sign(foe.x - u.x) * step
           u.state = "run"
         }
@@ -509,60 +511,38 @@ export function Battle3D({
         setPhase("Clash")
       } else if (formLeft > 0) {
         stage.dataset.phase = "lines"
+      } else if (stage.dataset.phase === "lines") {
+        stage.dataset.phase = "close"
+        setPhase("They close")
       }
 
       for (const u of fighters) {
         const piece = pieces.get(u.id)
         if (!piece) continue
-        const tex = textures.get(u.art)
-        const standee = piece.getObjectByName("standee") as THREE.Mesh | undefined
-        if (tex && standee) {
-          let mat = standeeMats.get(u.id)
-          if (!mat) {
-            mat = new THREE.MeshBasicMaterial({
-              map: tex,
-              transparent: true,
-              alphaTest: 0.35,
-              side: THREE.DoubleSide,
-            })
-            standee.material = mat
-            standeeMats.set(u.id, mat)
-            const img = tex.image as { width?: number; height?: number }
-            const aspect = (img.width ?? 420) / Math.max(1, img.height ?? 420)
-            const tall = u.hero ? 2.15 : u.cls === "monster" ? 2.35 : 1.72
-            standee.scale.set(tall * aspect, tall, 1)
-            standee.position.y = tall * 0.5 + 0.08
-          }
-          mat.color = u.flash > 0 ? new THREE.Color("#ffb0a8") : new THREE.Color("#ffffff")
-        }
         const wpos = worldOf(u)
         piece.position.set(wpos.x, 0, wpos.z)
-        const face = Math.atan2(camera.position.x - wpos.x, camera.position.z - wpos.z)
-        let lean = Math.sin(time * 2.1 + u.x * 3) * 0.03
-        if (u.state === "run") lean += Math.sin(time * 12) * 0.06
-        if (u.state === "attack") lean += Math.sin(Math.min(1, u.stateT / 0.4) * Math.PI) * 0.28
-        if (u.state === "shoot") lean -= 0.08
+        const foe = fighters.find((v) => v.alive && v.side !== u.side)
+        const face = foe ? Math.atan2((foe.x - u.x) * 5.4, (foe.z - u.z) * 4.2) : (u.side === "atk" ? Math.PI / 2 : -Math.PI / 2)
         piece.rotation.set(0, face, 0)
-        const body = piece.getObjectByName("body")
-        if (body) {
-          if (u.state === "dead") {
-            body.rotation.z = (u.side === "atk" ? -1 : 1) * 1.35 * u.fall
-            body.position.y = 0.08 * (1 - u.fall)
-          } else {
-            body.rotation.z = lean * (u.side === "atk" ? 1 : -1)
-            body.rotation.x = u.state === "run" ? 0.08 : 0
-            body.position.y = u.state === "run" ? Math.abs(Math.sin(time * 12)) * 0.06 : 0
-          }
+        const figure = piece.getObjectByName("figure")
+        if (figure) {
+          const pose = u.state === "dead" ? "dead" : u.state === "run" ? "walk" : u.state === "attack" ? "attack" : u.state === "shoot" ? "shoot" : u.state === "hit" ? "hit" : "idle"
+          poseFigure(figure, time + u.z, pose, u.fall)
+          figure.traverse((obj) => {
+            const mesh = obj as THREE.Mesh
+            const mat = mesh.material as THREE.MeshStandardMaterial | undefined
+            if (mat && "emissive" in mat) mat.emissive = new THREE.Color(u.flash > 0 ? "#662018" : "#000000")
+          })
         }
         const ring = piece.getObjectByName("focus")
         if (ring) ring.visible = focus.id === u.id && u.alive
       }
 
       const tall = camera.aspect < 0.85
-      camera.position.x = 0.4 + (Math.random() - 0.5) * shake
-      camera.position.y = (tall ? 8.6 : 6.2) + (Math.random() - 0.5) * shake * 0.4
-      camera.position.z = tall ? 12.2 : 8.6
-      camera.lookAt(0, 0.7, 0.1)
+      camera.position.x = (tall ? 2.4 : 3.6) + (Math.random() - 0.5) * shake
+      camera.position.y = (tall ? 6.6 : 4.4) + (Math.random() - 0.5) * shake * 0.4
+      camera.position.z = tall ? 8.8 : 5.4
+      camera.lookAt(0, 0.55, 0)
       renderer.render(scene, camera)
       const hostLabels = labels.current
       if (hostLabels) {
@@ -578,7 +558,7 @@ export function Battle3D({
             hostLabels.appendChild(tag)
           }
           const wpos = worldOf(u)
-          const projected = new THREE.Vector3(wpos.x, u.hero ? 2.5 : 2.05, wpos.z).project(camera)
+          const projected = new THREE.Vector3(wpos.x, u.hero ? 1.7 : 1.45, wpos.z).project(camera)
           const x = (projected.x * 0.5 + 0.5) * w
           const y = (-projected.y * 0.5 + 0.5) * h
           tag.style.transform = `translate(${x}px, ${y}px) translate(-50%, -110%)`
@@ -707,14 +687,16 @@ function makePiece(u: Fighter) {
   rim.rotation.x = Math.PI / 2
   rim.position.y = 0.1
   body.add(rim)
-  const standee = new THREE.Mesh(
-    new THREE.PlaneGeometry(1, 1),
-    new THREE.MeshStandardMaterial({ color: "#2a2118", transparent: true, opacity: 0.2 }),
-  )
-  standee.name = "standee"
-  standee.castShadow = true
-  standee.position.y = 1
-  body.add(standee)
+  const figure = makeFigure({
+    faction: u.faction,
+    hero: u.hero,
+    ranged: u.cls === "archer",
+    monster: u.cls === "monster",
+    seed: u.name.length + u.z * 10,
+  })
+  figure.name = "figure"
+  figure.scale.multiplyScalar(u.hero ? 1.45 : 1.28)
+  body.add(figure)
   group.add(body)
   const focus = new THREE.Mesh(
     new THREE.RingGeometry(baseR + 0.06, baseR + 0.14, 28),
@@ -852,7 +834,11 @@ function expand(battle: BattleResult, side: "atk" | "def", faction: Faction, cap
   const champs = side === "atk" ? battle.attackerChamps : battle.defenderChamps
   const pool = faction === "grog" ? GROGS : VIKINGS
   const out: Fighter[] = []
-  const push = (name: string, cls: UnitClass, art: string, hero: boolean, slot: number) => {
+  const seen = new Map<string, number>()
+  const push = (raw: string, cls: UnitClass, art: string, hero: boolean, slot: number) => {
+    const n = (seen.get(raw) ?? 0) + 1
+    seen.set(raw, n)
+    const name = n === 1 ? raw : `${raw} ${n}`
     const col = slot % 4
     const row = Math.floor(slot / 4)
     const dir = side === "atk" ? 1 : -1
@@ -867,8 +853,8 @@ function expand(battle: BattleResult, side: "atk" | "def", faction: Faction, cap
       hp: hero ? 42 : 22,
       maxHp: hero ? 42 : 22,
       alive: true,
-      x: (side === "atk" ? -0.72 : 0.72) - dir * row * 0.2,
-      z: (col - 1.5) * 0.32,
+      x: (side === "atk" ? -0.48 : 0.48) - dir * row * 0.16,
+      z: (col - 1.5) * 0.42,
       state: "idle",
       stateT: Math.random(),
       flash: 0,
@@ -887,7 +873,8 @@ function expand(battle: BattleResult, side: "atk" | "def", faction: Faction, cap
     const src = srcs[n % srcs.length]
     const cls = (["infantry", "archer", "cavalry", "monster"] as string[]).includes(src.cls) ? src.cls as UnitClass : "infantry"
     const use = cls === "archer" ? (faction === "grog" ? "sharga" : "lana") : cls === "monster" ? (faction === "grog" ? "urzog" : "ralph") : pool[(out.length + n) % pool.length]
-    push(src.name, cls, use, false, out.length)
+    const role = cls === "archer" ? (faction === "grog" ? "Arrer boyz" : "Archers") : cls === "monster" ? (faction === "grog" ? "Troll" : "Huscarls") : cls === "cavalry" ? (faction === "grog" ? "Boar riders" : "Riders") : (faction === "grog" ? "Boyz" : "Huscarls")
+    push(role, cls, use, false, out.length)
     n++
   }
   return out

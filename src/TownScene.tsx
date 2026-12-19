@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react"
 import * as THREE from "three"
-import { asset } from "@/art"
+import { makeFigure, poseFigure } from "@/figures"
 import type { Faction } from "@/shared/types.ts"
 
 export type TownLevels = {
@@ -84,9 +84,8 @@ export function TownScene({ look }: { look: TownLook }) {
     const people = new THREE.Group()
     scene.add(people)
 
-    const textures = new Map<string, THREE.Texture>()
-    const loader = new THREE.TextureLoader()
     let builtKey = ""
+    let walkerKey = ""
     let alive = true
     const clock = new THREE.Clock()
 
@@ -107,13 +106,6 @@ export function TownScene({ look }: { look: TownLook }) {
       disposeGroup(root)
       root.clear()
       buildTown(root, lookNow)
-      for (const id of lookNow.walkers) {
-        if (textures.has(id)) continue
-        loader.load(asset(`standees/${id}.png`), (tex) => {
-          tex.colorSpace = THREE.SRGBColorSpace
-          textures.set(id, tex)
-        })
-      }
     }
 
     const loop = () => {
@@ -126,29 +118,23 @@ export function TownScene({ look }: { look: TownLook }) {
       camera.lookAt(0, 0.45, 0.15)
 
       const count = Math.min(8, lookNow.walkers.length)
-      while (people.children.length < count) {
-        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }))
-        people.add(sprite)
-      }
-      while (people.children.length > count) {
-        const extra = people.children.pop()
-        if (extra) people.remove(extra)
-      }
-      for (let i = 0; i < count; i++) {
-        const id = lookNow.walkers[i]
-        const sprite = people.children[i] as THREE.Sprite
-        const tex = textures.get(id)
-        if (tex && sprite.material.map !== tex) {
-          sprite.material.map = tex
-          sprite.material.needsUpdate = true
+      const nextWalkers = `${lookNow.faction}:${count}`
+      if (walkerKey !== nextWalkers) {
+        walkerKey = nextWalkers
+        while (people.children.length) people.remove(people.children[0])
+        for (let i = 0; i < count; i++) {
+          const figure = makeFigure({ faction: lookNow.faction, hero: i === 0, ranged: i % 3 === 1, seed: i })
+          figure.scale.multiplyScalar(1.05)
+          people.add(figure)
         }
+      }
+      for (let i = 0; i < people.children.length; i++) {
+        const figure = people.children[i]
         const ang = t * 0.28 + i * 0.85
-        const rad = 1.6 + (i % 3) * 0.7
-        const bob = Math.abs(Math.sin(t * 6 + i)) * 0.06
-        sprite.position.set(Math.cos(ang) * rad, 0.82 + bob, Math.sin(ang) * rad * 0.75)
-        const img = tex?.image as { width?: number; height?: number } | undefined
-        const aspect = (img?.width ?? 2) / Math.max(1, img?.height ?? 3)
-        sprite.scale.set(1.45 * aspect, 1.45, 1)
+        const rad = 1.15 + (i % 4) * 0.38
+        figure.position.set(Math.cos(ang) * rad, 0, 0.35 + Math.sin(ang) * rad * 0.55)
+        figure.rotation.y = ang + Math.PI / 2
+        poseFigure(figure, t + i, "walk")
       }
 
       root.traverse((obj) => {
@@ -170,7 +156,6 @@ export function TownScene({ look }: { look: TownLook }) {
       window.removeEventListener("resize", fit)
       disposeGroup(root)
       disposeGroup(people)
-      for (const tex of textures.values()) tex.dispose()
       renderer.dispose()
       if (canvas.parentElement === el) el.removeChild(canvas)
     }
@@ -300,19 +285,11 @@ function longhouse(w: number, d: number, h: number, grog: boolean, hall: boolean
   const beam = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, 0.08), timber)
   beam.position.set(0, h * 0.55, d / 2 + 0.02)
   g.add(beam)
-  const roofMat = new THREE.MeshStandardMaterial({ color: grog ? "#6a4630" : hall ? "#c9843a" : "#d49245", roughness: 0.78 })
-  const left = new THREE.Mesh(new THREE.BoxGeometry(w + 0.28, 0.1, d * 0.72), roofMat)
-  left.position.set(0, h + 0.42, -d * 0.28)
-  left.rotation.x = -0.85
-  left.castShadow = true
-  g.add(left)
-  const right = left.clone()
-  right.position.z = d * 0.28
-  right.rotation.x = 0.85
-  g.add(right)
-  const ridge = new THREE.Mesh(new THREE.BoxGeometry(w + 0.34, 0.1, 0.12), new THREE.MeshStandardMaterial({ color: grog ? "#4a3020" : "#8a5a28" }))
-  ridge.position.y = h + 0.78
-  g.add(ridge)
+  const roofMat = new THREE.MeshStandardMaterial({ color: grog ? "#6a4630" : hall ? "#c9843a" : "#d49245", roughness: 0.82, side: THREE.DoubleSide })
+  const roof = new THREE.Mesh(gableRoof(w + 0.35, d + 0.28, 0.72), roofMat)
+  roof.position.y = h
+  roof.castShadow = true
+  g.add(roof)
   const door = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.62, 0.06), new THREE.MeshStandardMaterial({ color: "#3a2416" }))
   door.position.set(0, 0.32, d / 2 + 0.02)
   g.add(door)
@@ -508,6 +485,23 @@ function quarry(root: THREE.Group, x: number, z: number) {
   root.add(rock)
 }
 
+function gableRoof(w: number, d: number, rise: number) {
+  const hw = w / 2
+  const hd = d / 2
+  const geo = new THREE.BufferGeometry()
+  const verts = new Float32Array([
+    -hw, 0, -hd, hw, 0, -hd, hw, rise, 0,
+    -hw, 0, -hd, hw, rise, 0, -hw, rise, 0,
+    -hw, 0, hd, -hw, rise, 0, hw, rise, 0,
+    -hw, 0, hd, hw, rise, 0, hw, 0, hd,
+    -hw, 0, -hd, -hw, rise, 0, -hw, 0, hd,
+    hw, 0, -hd, hw, 0, hd, hw, rise, 0,
+  ])
+  geo.setAttribute("position", new THREE.BufferAttribute(verts, 3))
+  geo.computeVertexNormals()
+  return geo
+}
+
 function tent(cloth: string) {
   const g = new THREE.Group()
   const canvas = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.15, 4), new THREE.MeshStandardMaterial({ color: cloth, roughness: 0.8 }))
@@ -544,25 +538,16 @@ function tree(root: THREE.Group, x: number, z: number, scale: number, grog: bool
   trunk.castShadow = true
   g.add(trunk)
   const greens = grog ? ["#3d5a32", "#4a6840", "#34502c"] : ["#3f9a38", "#57b344", "#2f7d32", "#6cbc4a"]
-  const crown = new THREE.Mesh(
-    new THREE.SphereGeometry(0.62, 10, 8),
-    new THREE.MeshStandardMaterial({ color: greens[Math.abs(Math.round(x * 3 + z)) % greens.length], roughness: 0.86 }),
-  )
-  crown.position.y = 1.05
-  crown.castShadow = true
-  g.add(crown)
-  const crown2 = new THREE.Mesh(
-    new THREE.SphereGeometry(0.42, 8, 6),
-    new THREE.MeshStandardMaterial({ color: greens[(Math.abs(Math.round(x + z * 2)) + 1) % greens.length], roughness: 0.86 }),
-  )
-  crown2.position.set(-0.28, 1.28, 0.12)
-  g.add(crown2)
-  const crown3 = new THREE.Mesh(
-    new THREE.SphereGeometry(0.34, 8, 6),
-    new THREE.MeshStandardMaterial({ color: greens[(Math.abs(Math.round(z)) + 2) % greens.length], roughness: 0.86 }),
-  )
-  crown3.position.set(0.26, 1.22, -0.1)
-  g.add(crown3)
+  const foliage = greens[Math.abs(Math.round(x * 3 + z)) % greens.length]
+  for (const [cx, cy, cz, r] of [[0, 1.05, 0, 0.55], [-0.32, 1.22, 0.12, 0.38], [0.3, 1.18, -0.1, 0.36], [0.05, 1.48, 0.05, 0.32], [-0.12, 0.92, -0.22, 0.3]] as const) {
+    const crown = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(r, 1),
+      new THREE.MeshStandardMaterial({ color: foliage, roughness: 0.88 }),
+    )
+    crown.position.set(cx, cy, cz)
+    crown.castShadow = true
+    g.add(crown)
+  }
   g.position.set(x, 0, z)
   g.scale.setScalar(scale)
   root.add(g)
