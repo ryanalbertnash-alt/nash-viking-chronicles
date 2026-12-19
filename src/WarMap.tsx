@@ -8,12 +8,11 @@ if (typeof gl.setWorkerUrl === "function") gl.setWorkerUrl(workerUrl)
 else gl.workerUrl = workerUrl
 import { asset } from "@/art"
 import { apiUrl } from "@/native.ts"
-import { haversine } from "@/shared/geo.ts"
 import { TRADING_POSTS } from "@/shared/posts.ts"
 import { REPORT_INFO } from "@/shared/reports.ts"
 import type { PrivateYou, PublicTown, PublicWorld } from "@/shared/types.ts"
 
-const STYLE = "https://tiles.openfreemap.org/styles/dark"
+const STYLE = "https://tiles.openfreemap.org/styles/liberty"
 
 export function WarMap({
   you,
@@ -132,9 +131,9 @@ export function WarMap({
       zoom: moving ? 15.5 : 13.4,
       pitch: moving ? 50 : 0,
       duration: reduce ? 0 : 700,
-      padding: { top: 72, bottom: 150, left: 16, right: 16 },
+      padding: { top: 72, bottom: moving || locked ? 150 : 280, left: 16, right: 16 },
     })
-  }, [pos, follow, moving, booted])
+  }, [pos, follow, moving, locked, booted])
 
   useEffect(() => {
     const map = mapRef.current
@@ -210,20 +209,17 @@ export function WarMap({
         put(`halls:${key}`, p.homeLng, p.homeLat, node, "bottom")
       }
     }
+    let rideN = 0
     for (const p of others) {
       if (p.id === you.id) continue
-      const away = haversine({ lat: p.lat, lng: p.lng }, { lat: p.homeLat, lng: p.homeLng })
-      if (away > 80 || p.speed > 3) {
-        const friend = you.friendIds.includes(p.id)
-        const ride = riderHtml(p.faction ?? "viking", p.leaderArt, p.name, p.heading, p.speed, friend, `ride-${p.id}`, glance)
-        put(`ride:${p.id}`, p.lng, p.lat, ride, "center")
-      }
+      const friend = you.friendIds.includes(p.id)
+      const ride = riderHtml(p.faction ?? "viking", p.leaderArt, p.name, p.heading, p.speed, friend, `ride-${p.id}`, glance)
+      const spread = glance ? 0.00018 : 0.0007
+      put(`ride:${p.id}`, p.lng + Math.cos(rideN * 1.7) * spread, p.lat + Math.sin(rideN * 1.7) * spread * 0.7, ride, "center")
+      rideN += 1
     }
-    const homeGap = haversine(pos, { lat: you.homeLat, lng: you.homeLng })
-    if (homeGap > 40 || speed > 3) {
-      const face = you.champions[0]?.art ?? null
-      put("me", pos.lng, pos.lat, riderHtml(you.faction ?? "viking", face, you.name, pos.heading, speed, false, "me", glance), "center")
-    }
+    const face = you.champions[0]?.art ?? null
+    put("me", pos.lng, pos.lat, riderHtml(you.faction ?? "viking", face, you.name, pos.heading, speed, false, "me", glance), "center")
     for (const march of world.marches ?? []) {
       const t = Math.min(1, Math.max(0, (Date.now() - march.startedAt) / Math.max(1000, march.arriveAt - march.startedAt)))
       const lat = march.fromLat + (march.toLat - march.fromLat) * t
@@ -308,11 +304,8 @@ function standeeFromArt(art: string | null, faction: string) {
 }
 
 function riderHtml(faction: string, art: string | null, name: string, heading: number, speed: number, friend: boolean, sig: string, glance = false) {
-  if (glance) {
-    return nodeOf(`<div class="mount-token glance ${faction} ${friend ? "friend" : ""}" data-sig="${sig}:glance" data-heading="${heading}"><div class="puck"><i></i></div></div>`)
-  }
   const gait = speed > 40 ? "gallop" : speed > 4 ? "trot" : "still"
   const fig = `<img class="standee" alt="" src="${asset(standeeFromArt(art, faction))}" />`
-  return nodeOf(`<div class="mount-token painted ${faction} ${gait} ${friend ? "friend" : ""}" data-sig="${sig}:${gait}:${faction}:painted" data-heading="${heading}"><div class="bob">${fig}<i class="base"></i></div><div class="label">${escapeHtml(name)}</div></div>`)
+  return nodeOf(`<div class="mount-token painted ${glance ? "glance" : ""} ${faction} ${gait} ${friend ? "friend" : ""}" data-sig="${sig}:${gait}:${faction}:${glance ? "g" : "p"}" data-heading="${heading}"><div class="bob">${fig}<i class="base"></i></div>${glance ? "" : `<div class="label">${escapeHtml(name)}</div>`}</div>`)
 }
 

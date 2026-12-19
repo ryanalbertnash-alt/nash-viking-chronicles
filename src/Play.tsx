@@ -6,6 +6,7 @@ import { playSfx, playSting, playVoice, setDrivingAudio, setMusicBattle, setMusi
 import { asset } from "@/art"
 import { HallPanel, RoadsPanel, SagaPanel, Sheet, ShopPanel, TownPanel, WarbandPanel } from "@/Panels"
 import { VillageView } from "@/Village"
+import { TownScene, walkersFor } from "@/TownScene"
 import { Tabletop } from "@/Tabletop"
 import { Battle3D } from "@/Battle3D"
 import { WarMap } from "@/WarMap"
@@ -66,6 +67,7 @@ function Board({
   const [clock, setClock] = useState(Date.now())
   const [built, setBuilt] = useState<BuildingId | null>(null)
   const [flatBattle, setFlatBattle] = useState(false)
+  const [townPeek, setTownPeek] = useState(true)
   const [level, setLevel] = useState(70)
   const [roadAlert, setRoadAlert] = useState("")
   const navRef = useRef<NavPlan | null>(null)
@@ -102,6 +104,7 @@ function Board({
   const deviceDriving = speed > LOCK_KMH
   const mapTowns = [...world.towns, ...extraTowns.filter((t) => !world.towns.some((w) => w.id === t.id))]
   const nearest = nearestTown(pos, mapTowns)
+  useEffect(() => { setTownPeek(true) }, [nearest?.id])
   const ahead = nextAhead(route.coordinates, sim.current.distance, sim.current.dir, world.towns)
 
   useEffect(() => {
@@ -747,16 +750,14 @@ function Board({
 
         <div className="bottom">
           {!locked && caption && <p className="caption" aria-live="polite">{caption}</p>}
-          {!locked && nearest && haversine(pos, nearest) < 900 && sheet?.kind !== "town" && !battle && (
+          {!locked && nearest && haversine(pos, nearest) < 900 && sheet?.kind !== "town" && !battle && !townPeek && (
             <div className="arrival">
               <h2>{nearest.name}</h2>
-              <p className="muted" style={{ marginTop: 0 }}>{nearest.ownerId === you.id ? "Yours." : nearest.ownerName ? `${nearest.ownerName} holds it.` : "Unclaimed."} {nearest.guardianName && nearest.guardianFree ? `${nearest.guardianName} can be recruited.` : ""}</p>
+              <p className="muted" style={{ marginTop: 0 }}>{nearest.ownerId === you.id ? "Yours." : nearest.ownerName ? `${nearest.ownerName} holds it.` : "Unclaimed."}</p>
               <div className="row">
-                <Button onClick={() => setSheet({ kind: "town", id: nearest.id })}>{nearest.ownerId && nearest.ownerId !== you.id ? "Besiege" : "Enter"}</Button>
-                {nearPost && <Button variant="secondary" onClick={() => send({ t: "do", action: "restock" })}>Restock</Button>}
-                {!follow && <Button variant="outline" onClick={() => setFollow(true)}>Recenter</Button>}
+                <Button onClick={() => setTownPeek(true)}>See the town</Button>
+                <Button variant="outline" onClick={() => setSheet({ kind: "town", id: nearest.id })}>{nearest.ownerId && nearest.ownerId !== you.id ? "Besiege" : "Enter"}</Button>
               </div>
-              {nearPost && <p className="fine">{nearPost.post.title}. {nearPost.post.brand}, {nearPost.post.place}. Gas station. 12 gold.</p>}
             </div>
           )}
           {!locked && nearPost && !(nearest && haversine(pos, nearest) < 900) && !battle && (
@@ -825,6 +826,15 @@ function Board({
           )}
         </div>
 
+        {!locked && nearest && haversine(pos, nearest) < 900 && townPeek && !sheet && !battle && (
+          <TownArrival
+            town={nearest}
+            youId={you.id}
+            holder={world.players.find((p) => p.id === nearest.ownerId)}
+            onMap={() => setTownPeek(false)}
+            onEnter={() => setSheet({ kind: "town", id: nearest.id })}
+          />
+        )}
         {!locked && sheet?.kind === "village" && (
           <VillageView you={you} pulse={built} onClose={() => setSheet(null)} onBuild={(part) => { setBuilt(part); send({ t: "do", action: "build", part }); window.setTimeout(() => setBuilt(null), 2800) }} />
         )}
@@ -1012,6 +1022,52 @@ function nextAhead(coords: [number, number][], distance: number, dir: 1 | -1, to
     if (!best || ahead < best.ahead) best = { town, ahead }
   }
   return best
+}
+
+function TownArrival({
+  town, youId, holder, onMap, onEnter,
+}: {
+  town: PublicTown
+  youId: string
+  holder?: PublicPlayer
+  onMap: () => void
+  onEnter: () => void
+}) {
+  const faction = town.ownerFaction ?? town.guardianFaction ?? "viking"
+  const held = !!town.ownerId && town.ownerId !== youId
+  return (
+    <section className="town-arrival" aria-label={`${town.name} town`}>
+      <header>
+        <div>
+          <p className="eyebrow">{town.kind}</p>
+          <h2>{town.name}</h2>
+          <p className="fine">{town.ownerId === youId ? "Yours." : town.ownerName ? `${town.ownerName} holds it.` : "Unclaimed."} {town.guardianName && town.guardianFree ? `${town.guardianName} can be recruited.` : ""}</p>
+        </div>
+        <Button variant="outline" size="sm" onClick={onMap}>Back to the map</Button>
+      </header>
+      <TownScene look={{
+        name: town.name,
+        faction,
+        shore: town.shore,
+        levels: {
+          hall: holder?.hall ?? 1,
+          forge: holder?.forge ?? 0,
+          walls: holder?.walls ?? (town.kind === "town" || town.kind === "city" ? 1 : 0),
+          dock: holder?.dock ?? (town.shore ? 1 : 0),
+          yard: Math.max(0, (holder?.hall ?? 1) - 1),
+          shrine: 1,
+        },
+        walkers: walkersFor(faction),
+        pulse: null,
+        gold: holder?.gold ?? 0,
+        level: Math.max(1, holder?.hall ?? 1),
+        quest: held ? `Take ${town.name}` : town.ownerId === youId ? `Hold ${town.name}` : `Claim ${town.name}`,
+      }} />
+      <div className="village-actions">
+        <Button onClick={onEnter}>{held ? "Besiege" : town.ownerId === youId ? "Enter" : "Claim"}</Button>
+      </div>
+    </section>
+  )
 }
 
 function resolveAttack(target: string | undefined, here: { lat: number; lng: number }, towns: PublicTown[], players: PublicPlayer[], self: string) {

@@ -19,6 +19,7 @@ type Fighter = {
   hero: boolean
   art: string
   hp: number
+  maxHp: number
   alive: boolean
   x: number
   z: number
@@ -47,15 +48,22 @@ export function Battle3D({
   onFallback: () => void
 }) {
   const host = useRef<HTMLDivElement>(null)
-  const api = useRef<{ strike: (kind: "melee" | "shot" | "charge") => void; retreat: () => void } | null>(null)
+  const api = useRef<{ strike: (kind: "melee" | "shot" | "charge") => void; cast: (id: string) => void; retreat: () => void } | null>(null)
+  const speedRef = useRef(1)
+  const autoRef = useRef(false)
   const fallbackRef = useRef(onFallback)
   fallbackRef.current = onFallback
   const [phase, setPhase] = useState("The lines form")
   const [kills, setKills] = useState(0)
   const [combo, setCombo] = useState(0)
-  const [cds, setCds] = useState({ charge: 0, volley: 0, wall: 0 })
   const [done, setDone] = useState(false)
   const [target, setTarget] = useState("the line")
+  const [autoPlay, setAutoPlay] = useState(auto)
+  const [rate, setRate] = useState(1)
+  const [casts, setCasts] = useState<Record<string, number>>({})
+  const labels = useRef<HTMLDivElement>(null)
+  autoRef.current = autoPlay
+  speedRef.current = rate
   const leadAtk = battle.attackerChamps[0]
   const leadDef = battle.defenderChamps[0]
 
@@ -81,20 +89,20 @@ export function Battle3D({
 
     const stage = el
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color("#14110e")
-    scene.fog = new THREE.Fog("#1c1814", 24, 42)
+    scene.background = new THREE.Color("#8ec4ea")
+    scene.fog = new THREE.Fog("#c5e2f4", 28, 48)
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 80)
-    camera.position.set(0.2, 7.4, 10.2)
-    camera.lookAt(0, 0.55, 0.2)
+    camera.position.set(0.4, 6.2, 8.6)
+    camera.lookAt(0, 0.7, 0.1)
 
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.55
+    renderer.toneMappingExposure = 1.28
 
-    const hemi = new THREE.HemisphereLight("#e6d3b0", "#2a2218", 0.95)
+    const hemi = new THREE.HemisphereLight("#fff6dc", "#4d7a38", 1.2)
     scene.add(hemi)
     const key = new THREE.DirectionalLight("#ffe2b0", 1.95)
     key.position.set(-4.5, 9.5, 5.5)
@@ -118,7 +126,7 @@ export function Battle3D({
     boardTex.colorSpace = THREE.SRGBColorSpace
     boardTex.anisotropy = 8
     const board = new THREE.Mesh(
-      new THREE.PlaneGeometry(16.4, 11.2),
+      new THREE.PlaneGeometry(28, 20),
       new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.92, metalness: 0.04 }),
     )
     board.rotation.x = -Math.PI / 2
@@ -130,6 +138,7 @@ export function Battle3D({
       new THREE.MeshStandardMaterial({ color: "#2a1c12", roughness: 0.7, metalness: 0.08 }),
     )
     table.position.y = -0.22
+    table.visible = false
     table.receiveShadow = true
     scene.add(table)
     const rim = new THREE.Mesh(
@@ -137,6 +146,7 @@ export function Battle3D({
       new THREE.MeshStandardMaterial({ color: "#1a120c", roughness: 0.55, metalness: 0.12 }),
     )
     rim.position.y = -0.42
+    rim.visible = false
     scene.add(rim)
 
     dressBoard(scene, battle.defenderFaction === "grog")
@@ -228,7 +238,10 @@ export function Battle3D({
 
     function hurt(u: Fighter, amount: number) {
       if (!u.alive || ended) return
-      u.hp -= amount
+      const favored = battle.win ? "atk" : "def"
+      const scaled = u.side === favored ? amount * 0.62 : amount * 1.28
+      if (u.side === favored && u.hp - scaled <= 0 && fighters.filter((f) => f.alive && f.side === favored).length <= 1) return
+      u.hp -= scaled
       u.flash = 0.22
       u.knock = u.side === "atk" ? -0.18 : 0.18
       shake = Math.min(0.18, shake + 0.06)
@@ -318,7 +331,45 @@ export function Battle3D({
       return { x: u.x * 5.4 + u.knock, z: u.z * 4.2 }
     }
 
-    api.current = { strike, retreat: finish }
+    const beams: { mesh: THREE.Mesh; life: number }[] = []
+    const castCd: Record<string, number> = {}
+    function cast(id: string) {
+      if (ended || (castCd[id] ?? 0) > 0) return
+      const champ = battle.attackerChamps.find((c) => c.id === id)
+      const def = championById(id)
+      if (!champ || !def) return
+      castCd[id] = 6
+      setCasts({ ...castCd })
+      const caster = fighters.find((u) => u.alive && u.side === "atk" && u.name === champ.name) ?? fighters.find((u) => u.alive && u.side === "atk")
+      const foe = fighters.find((u) => u.alive && u.side === "def")
+      if (!caster) return
+      setPhase(def.ability)
+      playSfx(def.ranged ? "arrow" : def.healMod > 0 ? "shield" : "horn")
+      if (def.healMod > 0 || def.defenseMod >= 0.12) {
+        for (const ally of fighters) if (ally.alive && ally.side === "atk") {
+          ally.hp = Math.min(ally.maxHp, ally.hp + (def.healMod > 0 ? 10 : 4))
+          ally.flash = 0.2
+        }
+      }
+      if (foe) {
+        const color = def.healMod > 0 ? "#5dff8a" : def.ranged ? "#7ad7ff" : "#ffd27a"
+        const from = worldOf(caster)
+        const to = worldOf(foe)
+        const len = Math.hypot(to.x - from.x, to.z - from.z)
+        const mesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.05, 0.05, Math.max(0.4, len), 8),
+          new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 }),
+        )
+        mesh.position.set((from.x + to.x) / 2, 1.3, (from.z + to.z) / 2)
+        mesh.lookAt(to.x, 1.3, to.z)
+        mesh.rotateX(Math.PI / 2)
+        scene.add(mesh)
+        beams.push({ mesh, life: 0.45 })
+        hurt(foe, def.ranged || def.attackMod >= 0.12 ? 16 : 10)
+        if (def.ranged) loose(caster, foe, 4)
+      }
+    }
+    api.current = { strike, cast, retreat: finish }
     let last = performance.now()
     let hudTick = 0
     const clock = new THREE.Clock()
@@ -330,15 +381,15 @@ export function Battle3D({
       camera.aspect = w / h
       const tall = camera.aspect < 0.85
       camera.fov = tall ? 52 : 38
-      camera.position.set(0.2, tall ? 9.8 : 7.4, tall ? 14.4 : 10.2)
-      camera.lookAt(0, 0.55, 0.2)
+      camera.position.set(0.4, tall ? 8.6 : 6.2, tall ? 12.2 : 8.6)
+      camera.lookAt(0, 0.7, 0.1)
       camera.updateProjectionMatrix()
     }
     fit()
 
     const loop = (now: number) => {
       if (!alive) return
-      const dt = Math.min(0.05, (now - last) / 1000)
+      const dt = Math.min(0.05, (now - last) / 1000) * speedRef.current
       last = now
       age += dt
       const time = clock.getElapsedTime()
@@ -354,7 +405,7 @@ export function Battle3D({
       hudTick += dt
       if (hudTick > 0.25) {
         hudTick = 0
-        setCds({ charge: cd.charge, volley: cd.volley, wall: cd.wall })
+        setCasts({ ...castCd })
       }
 
       for (const u of fighters) {
@@ -435,12 +486,20 @@ export function Battle3D({
       }
       fireLight.intensity = 2.1 + Math.sin(time * 9) * 0.45
 
+      for (const id of Object.keys(castCd)) castCd[id] = Math.max(0, castCd[id] - dt)
+      for (const beam of beams) {
+        beam.life -= dt
+        beam.mesh.visible = beam.life > 0
+      }
+      if (autoRef.current && formLeft <= 0) {
+        const ready = battle.attackerChamps.find((c) => (castCd[c.id] ?? 0) <= 0)
+        if (ready) cast(ready.id)
+      }
       const near = fighters.some((u) => u.alive && u.side === "atk" && fighters.some((v) => v.alive && v.side === "def" && Math.abs(v.x - u.x) < 0.4))
       if (near && !stage.dataset.opened) {
         const shooter = fighters.find((u) => u.alive && u.cls === "archer") ?? fighters.find((u) => u.alive && u.side === "atk")
         const victim = fighters.find((u) => u.alive && u.side === "def" && u.cls !== "archer")
         if (shooter && victim) loose(shooter, victim, 6)
-        if (victim) hurt(victim, victim.hp)
         stage.dataset.opened = "yes"
       }
       const flying = arrows.some((a) => a.on && a.t > 0.15 && a.t < 0.8)
@@ -500,11 +559,36 @@ export function Battle3D({
       }
 
       const tall = camera.aspect < 0.85
-      camera.position.x = 0.2 + (Math.random() - 0.5) * shake
-      camera.position.y = (tall ? 9.8 : 7.4) + (Math.random() - 0.5) * shake * 0.4
-      camera.position.z = tall ? 14.4 : 10.2
-      camera.lookAt(0, 0.55, 0.2)
+      camera.position.x = 0.4 + (Math.random() - 0.5) * shake
+      camera.position.y = (tall ? 8.6 : 6.2) + (Math.random() - 0.5) * shake * 0.4
+      camera.position.z = tall ? 12.2 : 8.6
+      camera.lookAt(0, 0.7, 0.1)
       renderer.render(scene, camera)
+      const hostLabels = labels.current
+      if (hostLabels) {
+        const w = el.clientWidth
+        const h = el.clientHeight
+        for (const u of fighters) {
+          let tag = hostLabels.querySelector(`[data-fighter="${u.id}"]`) as HTMLElement | null
+          if (!tag) {
+            tag = document.createElement("div")
+            tag.className = `b3-tag ${u.side}`
+            tag.dataset.fighter = u.id
+            tag.innerHTML = `<b></b><i><em></em></i>`
+            hostLabels.appendChild(tag)
+          }
+          const wpos = worldOf(u)
+          const projected = new THREE.Vector3(wpos.x, u.hero ? 2.5 : 2.05, wpos.z).project(camera)
+          const x = (projected.x * 0.5 + 0.5) * w
+          const y = (-projected.y * 0.5 + 0.5) * h
+          tag.style.transform = `translate(${x}px, ${y}px) translate(-50%, -110%)`
+          tag.style.opacity = u.alive ? "1" : "0.35"
+          const name = tag.querySelector("b")
+          if (name) name.textContent = u.name
+          const fill = tag.querySelector("em") as HTMLElement | null
+          if (fill) fill.style.width = `${Math.max(0, (u.hp / u.maxHp) * 100)}%`
+        }
+      }
 
       if (!ended && fighters.length && (!fighters.some((u) => u.alive && u.side === "atk") || !fighters.some((u) => u.alive && u.side === "def"))) finish()
       if (auto && !ended && formLeft <= 0 && age > 1.2 && Math.random() < dt * 0.35) strike(Math.random() < 0.5 ? "charge" : "shot")
@@ -567,12 +651,28 @@ export function Battle3D({
           <div><b>{battle.defenderFaction === "grog" ? "Grogs" : "Nash"}</b><span>{leadDef?.name ?? battle.defenderName}</span></div>
         </div>
       </header>
-      <div ref={host} className="b3-stage" />
-      <p className="b3-target">Target: {target}. Tap a fighter.</p>
-      <div className="b3-controls">
-        <Button disabled={cds.charge > 0} onClick={() => api.current?.strike("charge")}>Charge{cds.charge > 0 ? ` ${cds.charge.toFixed(0)}` : ""}</Button>
-        <Button variant="outline" disabled={cds.volley > 0} onClick={() => api.current?.strike("shot")}>Loose arrows{cds.volley > 0 ? ` ${cds.volley.toFixed(0)}` : ""}</Button>
-        <Button variant="secondary" disabled={cds.wall > 0} onClick={() => api.current?.strike("melee")}>Shield wall{cds.wall > 0 ? ` ${cds.wall.toFixed(0)}` : ""}</Button>
+      <div className="b3-stage-wrap">
+        <div ref={host} className="b3-stage" />
+        <div ref={labels} className="b3-labels" />
+        <div className="b3-pace">
+          <button type="button" onClick={() => setRate((n) => (n === 1 ? 1.5 : n === 1.5 ? 2 : 1))}>x{rate}</button>
+          <button type="button" className={autoPlay ? "on" : ""} onClick={() => setAutoPlay((v) => !v)}>{autoPlay ? "Auto on" : "Auto"}</button>
+        </div>
+      </div>
+      <p className="b3-target">Target: {target}. Tap a champion to use their ability.</p>
+      <div className="b3-cards">
+        {battle.attackerChamps.slice(0, 4).map((champ) => {
+          const def = championById(champ.id)
+          const wait = casts[champ.id] ?? 0
+          return (
+            <button key={champ.id} type="button" className="b3-card" disabled={wait > 0 || done} onClick={() => api.current?.cast(champ.id)}>
+              <img alt="" src={asset(champ.art || "champions/ryan.jpg")} />
+              <b>{champ.name.split(" ")[0]}</b>
+              <span>{def?.ability ?? "Strike"}</span>
+              {wait > 0 && <em>{wait.toFixed(0)}</em>}
+            </button>
+          )
+        })}
         <Button variant="destructive" onClick={() => api.current?.retreat()}>Retreat</Button>
       </div>
       {done && (
@@ -650,7 +750,7 @@ function dressBoard(scene: THREE.Scene, grog: boolean) {
     rock.castShadow = true
     scene.add(rock)
   }
-  for (const [x, z] of [[-6.8, 3.8], [6.9, -3.6], [-7.1, -1.2], [7.0, 1.6]] as const) {
+  for (const [x, z] of [[-6.8, 3.8], [6.9, -3.6], [-7.1, -1.2], [7.0, 1.6], [-5.6, 4.6], [5.8, 4.2], [-4.2, -4.6], [4.4, -4.4], [-7.4, 1.8], [7.3, -1.4]] as const) {
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.7, 6), wood)
     trunk.position.set(x, 0.35, z)
     trunk.castShadow = true
@@ -690,12 +790,13 @@ function paintBoard(grog: boolean) {
   c.width = 1024
   c.height = 704
   const g = c.getContext("2d")!
-  g.fillStyle = "#3a3228"
+  g.fillStyle = "#6fbf4a"
   g.fillRect(0, 0, 1024, 704)
-  for (let i = 0; i < 9000; i++) {
-    const n = i % 5
-    g.fillStyle = n === 0 ? "#3a3428" : n === 1 ? "#241e18" : n === 2 ? "#3d4a30" : n === 3 ? "#4a3a28" : "#2f3828"
-    g.fillRect(Math.random() * 1024, Math.random() * 704, 2 + Math.random() * 4, 2 + Math.random() * 3)
+  for (let i = 0; i < 1800; i++) {
+    g.fillStyle = i % 2 ? "#7dcc52" : "#5eae40"
+    g.beginPath()
+    g.ellipse(Math.random() * 1024, Math.random() * 704, 8 + Math.random() * 18, 5 + Math.random() * 10, 0, 0, Math.PI * 2)
+    g.fill()
   }
   g.fillStyle = "#3a4a30"
   for (let i = 0; i < 40; i++) {
@@ -763,7 +864,8 @@ function expand(battle: BattleResult, side: "atk" | "def", faction: Faction, cap
       faction,
       hero,
       art,
-      hp: hero ? 34 : 16,
+      hp: hero ? 42 : 22,
+      maxHp: hero ? 42 : 22,
       alive: true,
       x: (side === "atk" ? -0.72 : 0.72) - dir * row * 0.2,
       z: (col - 1.5) * 0.32,
