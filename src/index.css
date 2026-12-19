@@ -227,7 +227,8 @@ img { max-width: 100%; display: block; }
   gap: 8px;
 }
 .caption {
-  width: min(640px, 100%);
+  width: min(420px, 100%);
+  align-self: flex-start;
   background: rgba(12, 10, 8, 0.88);
   border: 1px solid rgba(226, 192, 122, 0.35);
   border-radius: 12px;
@@ -269,8 +270,9 @@ img { max-width: 100%; display: block; }
   font-size: 12px;
 }
 .arrival {
-  width: min(640px, 100%);
-  padding: 12px;
+  width: min(320px, calc(100% - 8px));
+  align-self: flex-start;
+  padding: 10px 12px;
   border-radius: 16px;
   background: linear-gradient(180deg, rgba(226,192,122,0.1), rgba(0,0,0,0.25)), #16110e;
   border: 1px solid #6d5834;

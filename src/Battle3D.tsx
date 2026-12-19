@@ -92,15 +92,15 @@ export function Battle3D({
     scene.background = new THREE.Color("#8ec4ea")
     scene.fog = new THREE.Fog("#c5e2f4", 28, 48)
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 80)
-    camera.position.set(0.15, 12.0, 12.8)
-    camera.lookAt(0, 0.4, 0)
+    camera.position.set(1.0, 5.7, 8.0)
+    camera.lookAt(0, 0.85, 0.1)
 
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.28
+    renderer.toneMappingExposure = 1.42
 
     const hemi = new THREE.HemisphereLight("#fff6dc", "#4d7a38", 1.2)
     scene.add(hemi)
@@ -381,9 +381,9 @@ export function Battle3D({
       renderer.setSize(w, h, false)
       camera.aspect = w / h
       const tall = camera.aspect < 0.85
-      camera.fov = tall ? 52 : 38
-      camera.position.set(0.15, tall ? 12.6 : 12.0, tall ? 13.4 : 12.8)
-      camera.lookAt(0, 0.4, 0)
+      camera.fov = tall ? 50 : 40
+      camera.position.set(tall ? 0.4 : 1.0, tall ? 6.1 : 5.7, tall ? 8.4 : 8.0)
+      camera.lookAt(0, 0.85, 0.1)
       camera.updateProjectionMatrix()
     }
     fit()
@@ -448,8 +448,8 @@ export function Battle3D({
           if (gap > reach) u.x += Math.sign(foe.x - u.x) * Math.min(step, gap - reach)
           u.state = "run"
         }
-        if (u.side === "atk") u.x = Math.min(u.x, -0.22)
-        else u.x = Math.max(u.x, 0.22)
+        if (u.side === "atk") u.x = Math.min(u.x, -0.2)
+        else u.x = Math.max(u.x, 0.2)
       }
 
       for (let i = 0; i < arrows.length; i++) {
@@ -534,7 +534,7 @@ export function Battle3D({
             standee.material.needsUpdate = true
             const img = tex.image as { width?: number; height?: number }
             const aspect = (img.width ?? 2) / Math.max(1, img.height ?? 3)
-            const tall = u.hero ? 1.48 : u.cls === "monster" ? 1.62 : 1.22
+            const tall = u.hero ? 1.62 : u.cls === "monster" ? 1.78 : 1.36
             standee.scale.set(tall * aspect, tall, 1)
           }
           standee.material.color = u.flash > 0 ? new THREE.Color("#ffb0a8") : new THREE.Color("#ffffff")
@@ -547,10 +547,10 @@ export function Battle3D({
       }
 
       const tall = camera.aspect < 0.85
-      camera.position.x = 0.2 + (Math.random() - 0.5) * shake
-      camera.position.y = (tall ? 12.6 : 12.0) + (Math.random() - 0.5) * shake * 0.4
-      camera.position.z = tall ? 13.4 : 12.8
-      camera.lookAt(0, 0.4, 0)
+      camera.position.x = (tall ? 0.4 : 1.0) + (Math.random() - 0.5) * shake
+      camera.position.y = (tall ? 6.1 : 5.7) + (Math.random() - 0.5) * shake * 0.4
+      camera.position.z = tall ? 8.4 : 8.0
+      camera.lookAt(0, 0.85, 0.1)
       renderer.render(scene, camera)
       const hostLabels = labels.current
       if (hostLabels) {
@@ -566,7 +566,7 @@ export function Battle3D({
             hostLabels.appendChild(tag)
           }
           const wpos = worldOf(u)
-          const projected = new THREE.Vector3(wpos.x, u.hero ? 1.78 : 1.48, wpos.z).project(camera)
+          const projected = new THREE.Vector3(wpos.x, u.hero ? 2.05 : 1.72, wpos.z).project(camera)
           const x = (projected.x * 0.5 + 0.5) * w
           const y = (-projected.y * 0.5 + 0.5) * h
           tag.style.transform = `translate(${x}px, ${y}px) translate(-50%, -110%)`
@@ -853,8 +853,8 @@ function expand(battle: BattleResult, side: "atk" | "def", faction: Faction, cap
       hp: hero ? 42 : 22,
       maxHp: hero ? 42 : 22,
       alive: true,
-      x: side === "atk" ? -0.62 : 0.62,
-      z: (slot - 3.5) * 0.36,
+      x: side === "atk" ? -0.5 : 0.5,
+      z: (slot - 3.5) * 0.42,
       state: "idle",
       stateT: Math.random(),
       flash: 0,

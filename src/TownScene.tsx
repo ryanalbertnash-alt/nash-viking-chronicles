@@ -175,7 +175,12 @@ export function TownScene({ look }: { look: TownLook }) {
           obj.scale.y = 0.85 + Math.sin(t * 10) * 0.18
         }
         if (obj.userData.smoke) {
-          obj.position.y += Math.sin(t * 2 + obj.position.x) * 0.002
+          const rise = ((t * 0.22 + obj.userData.smoke) % 1)
+          obj.position.y = obj.userData.baseY + rise * 0.7
+          obj.position.x = obj.userData.baseX + Math.sin(t * 0.8 + obj.userData.smoke * 6) * 0.08
+          const mat = (obj as THREE.Sprite).material as THREE.SpriteMaterial
+          mat.opacity = 0.28 * (1 - rise)
+          obj.scale.setScalar(0.28 + rise * 0.42)
         }
       })
       renderer.render(scene, camera)
@@ -269,7 +274,7 @@ function buildTown(root: THREE.Group, look: TownLook) {
   for (const [x, z, s] of [[-5.8, -4.2, 0.45], [6.2, 3.6, 0.38], [-7.4, 1.2, 0.5], [2.2, 6.6, 0.32]] as const) rock(root, x, z, s)
 
   const wallR = 5.3 + Math.min(3, look.levels.walls) * 0.25
-  palisade(root, wallR, Math.max(1, look.levels.walls), grog, look.pulse === "walls", look.levels.walls > 0)
+  if (look.levels.walls > 0) palisade(root, wallR, look.levels.walls, grog, look.pulse === "walls", look.levels.walls >= 2)
   firePit(root, -2.2, 0.4)
   firePit(root, 1.8, -0.2)
 
@@ -355,7 +360,7 @@ function longhouse(w: number, d: number, h: number, grog: boolean, hall: boolean
   braceR.position.x = w * 0.28
   braceR.rotation.z = -0.55
   g.add(braceR)
-  const roofMat = new THREE.MeshStandardMaterial({ map: thatchTexture(grog, hall), roughness: 0.9, side: THREE.DoubleSide })
+  const roofMat = new THREE.MeshStandardMaterial({ map: thatchTexture(grog, hall), roughness: 0.92, side: THREE.DoubleSide })
   const roof = new THREE.Mesh(gableRoof(w + 0.46, d + 0.4, 0.98), roofMat)
   roof.position.y = h + 0.1
   roof.castShadow = true
@@ -379,13 +384,14 @@ function longhouse(w: number, d: number, h: number, grog: boolean, hall: boolean
   chimney.position.set(-w * 0.28, h + 0.7, -d * 0.12)
   chimney.castShadow = true
   g.add(chimney)
-  for (let i = 0; i < 4; i++) {
-    const puff = new THREE.Mesh(
-      new THREE.SphereGeometry(0.11 + i * 0.04, 7, 7),
-      new THREE.MeshBasicMaterial({ color: "#e4ddd2", transparent: true, opacity: 0.55 }),
-    )
-    puff.position.set(-w * 0.28 + i * 0.03, h + 1.18 + i * 0.18, -d * 0.12)
-    puff.userData.smoke = true
+  const smokeMap = smokeTexture()
+  for (let i = 0; i < 5; i++) {
+    const puff = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeMap, transparent: true, opacity: 0.22, depthWrite: false }))
+    puff.position.set(-w * 0.28, h + 1.2, -d * 0.12)
+    puff.scale.setScalar(0.32)
+    puff.userData.smoke = i / 5
+    puff.userData.baseX = -w * 0.28
+    puff.userData.baseY = h + 1.18
     g.add(puff)
   }
   for (const side of [-1, 1]) {
@@ -623,16 +629,41 @@ function firePit(root: THREE.Group, x: number, z: number) {
   root.add(glow)
 }
 
+function smokeTexture() {
+  const c = document.createElement("canvas")
+  c.width = 64
+  c.height = 64
+  const g = c.getContext("2d")!
+  const grad = g.createRadialGradient(32, 32, 2, 32, 32, 30)
+  grad.addColorStop(0, "rgba(230,226,218,0.55)")
+  grad.addColorStop(0.45, "rgba(210,206,198,0.22)")
+  grad.addColorStop(1, "rgba(200,196,188,0)")
+  g.fillStyle = grad
+  g.fillRect(0, 0, 64, 64)
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return tex
+}
+
 function thatchTexture(grog: boolean, hall: boolean) {
   const c = document.createElement("canvas")
   c.width = 256
   c.height = 256
   const g = c.getContext("2d")!
-  g.fillStyle = grog ? "#6a4630" : hall ? "#c9843a" : "#d49245"
+  g.fillStyle = grog ? "#5a3a28" : hall ? "#b56a28" : "#c47a32"
   g.fillRect(0, 0, 256, 256)
+  for (let y = 0; y < 256; y += 8) {
+    g.fillStyle = y % 16 === 0 ? "rgba(90,48,18,0.55)" : "rgba(232,176,84,0.35)"
+    g.fillRect(0, y, 256, 4)
+    g.strokeStyle = "rgba(70,36,12,0.45)"
+    g.beginPath()
+    g.moveTo(0, y + 4)
+    g.lineTo(256, y + 5)
+    g.stroke()
+  }
   for (let y = 0; y < 256; y += 3) {
-    g.strokeStyle = y % 9 === 0 ? "rgba(80,42,16,0.42)" : "rgba(255,220,150,0.22)"
-    g.lineWidth = 1.4
+    g.strokeStyle = y % 9 === 0 ? "rgba(80,42,16,0.38)" : "rgba(255,220,150,0.2)"
+    g.lineWidth = 1.2
     g.beginPath()
     g.moveTo(0, y)
     for (let x = 0; x <= 256; x += 16) g.lineTo(x, y + ((x + y) % 7) - 3)
@@ -730,6 +761,15 @@ function gableRoof(w: number, d: number, rise: number) {
     hw, 0, -hd, hw, 0, hd, hw, rise, 0,
   ])
   geo.setAttribute("position", new THREE.BufferAttribute(verts, 3))
+  const uvs = new Float32Array([
+    0, 0, 1, 0, 1, 1,
+    0, 0, 1, 1, 0, 1,
+    0, 0, 0, 1, 1, 1,
+    0, 0, 1, 1, 1, 0,
+    0, 0, 0, 1, 1, 0,
+    0, 0, 1, 0, 0.5, 1,
+  ])
+  geo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2))
   geo.computeVertexNormals()
   return geo
 }
@@ -765,28 +805,37 @@ function rock(root: THREE.Group, x: number, z: number, s: number) {
 
 function tree(root: THREE.Group, x: number, z: number, scale: number, grog: boolean) {
   const g = new THREE.Group()
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.16, 1.35, 7), new THREE.MeshStandardMaterial({ color: "#5a3a20" }))
-  trunk.position.y = 0.68
+  const bark = new THREE.MeshStandardMaterial({ color: "#5a3a20", roughness: 0.86 })
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.15, 1.55, 7), bark)
+  trunk.position.y = 0.78
   trunk.castShadow = true
   g.add(trunk)
-  const greens = grog ? ["#34502c", "#3d5a32", "#2a4426", "#4a6840"] : ["#2f7d32", "#3f9a38", "#57b344", "#246828", "#6cbc4a", "#3a8a34"]
-  const clumps: [number, number, number, number][] = [
-    [0, 1.35, 0, 0.62], [-0.38, 1.48, 0.16, 0.42], [0.4, 1.42, -0.12, 0.4],
-    [0.08, 1.78, 0.08, 0.38], [-0.18, 1.18, -0.28, 0.34], [0.22, 1.22, 0.3, 0.32],
-    [-0.28, 1.68, -0.1, 0.3], [0.16, 1.58, -0.26, 0.28], [0, 1.98, 0.02, 0.26],
+  for (const [bx, by, bz, rz] of [[-0.22, 1.15, 0.05, 0.7], [0.24, 1.28, -0.08, -0.65], [0.04, 1.42, 0.18, 0.2]] as const) {
+    const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.04, 0.55, 5), bark)
+    branch.position.set(bx, by, bz)
+    branch.rotation.z = rz
+    g.add(branch)
+  }
+  const greens = grog ? ["#2c4a28", "#3a5a30", "#243e24", "#466440"] : ["#2a742e", "#3d9636", "#4eae40", "#1f6428", "#63b848", "#347e32", "#78c454"]
+  const clumps: [number, number, number, number, number][] = [
+    [0, 1.42, 0, 0.48, 0.72], [-0.42, 1.52, 0.12, 0.32, 0.62], [0.44, 1.48, -0.1, 0.3, 0.6],
+    [0.1, 1.82, 0.06, 0.3, 0.58], [-0.2, 1.22, -0.28, 0.26, 0.55], [0.26, 1.26, 0.3, 0.24, 0.52],
+    [-0.32, 1.74, -0.08, 0.24, 0.5], [0.18, 1.66, -0.26, 0.22, 0.5], [0.02, 2.08, 0.02, 0.22, 0.48],
+    [-0.12, 1.9, 0.2, 0.2, 0.46], [0.3, 1.92, 0.12, 0.18, 0.44], [-0.36, 1.38, 0.22, 0.2, 0.48],
   ]
-  clumps.forEach(([cx, cy, cz, r], i) => {
+  clumps.forEach(([cx, cy, cz, r, sy], i) => {
     const crown = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(r, 1),
-      new THREE.MeshStandardMaterial({ color: greens[(Math.abs(Math.round(x * 5 + z)) + i) % greens.length], roughness: 0.9 }),
+      new THREE.SphereGeometry(r, 7, 6),
+      new THREE.MeshStandardMaterial({ color: greens[(Math.abs(Math.round(x * 5 + z)) + i) % greens.length], roughness: 0.92 }),
     )
     crown.position.set(cx, cy, cz)
-    crown.scale.set(1.05, 0.88, 1.02)
+    crown.scale.set(1.15, sy, 1.08)
     crown.castShadow = true
     g.add(crown)
   })
   g.position.set(x, 0, z)
   g.rotation.y = x * 0.7 + z
+  g.rotation.z = ((Math.round(x * 3) % 5) - 2) * 0.03
   g.scale.setScalar(scale)
   root.add(g)
 }
