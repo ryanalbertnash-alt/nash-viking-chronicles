@@ -266,7 +266,7 @@ export function WarMap({
 }
 
 function clearOfTowns(lng: number, lat: number, towns: { lng: number; lat: number }[], glance: boolean) {
-  const gap = glance ? 0.0011 : 0.0034
+  const gap = glance ? 0.0016 : 0.0062
   let nextLng = lng
   let nextLat = lat
   for (const town of towns) {

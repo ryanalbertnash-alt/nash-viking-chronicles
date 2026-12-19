@@ -54,14 +54,14 @@ export function TownScene({ look }: { look: TownLook }) {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.18
+    renderer.toneMappingExposure = 1.28
 
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color("#9fd0f2")
-    scene.fog = new THREE.Fog("#c5e4f6", 22, 42)
+    scene.background = new THREE.Color("#8ec8ef")
+    scene.fog = new THREE.Fog("#b7dcf2", 26, 52)
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 80)
-    camera.position.set(8.6, 9.4, 10.4)
-    camera.lookAt(0, 0.35, 0.1)
+    camera.position.set(6.8, 13.8, 9.6)
+    camera.lookAt(0, 0.15, -0.35)
 
     scene.add(new THREE.HemisphereLight("#fff4d8", "#4d7a38", 1.15))
     const sun = new THREE.DirectionalLight("#fff1cc", 2.15)
@@ -116,8 +116,8 @@ export function TownScene({ look }: { look: TownLook }) {
       rebuild(lookNow)
       const t = clock.getElapsedTime()
       const sway = Math.sin(t * 0.1) * 0.22
-      camera.position.set(8.6 + sway, 9.4, 10.4 - sway * 0.3)
-      camera.lookAt(0, 0.35, 0.1)
+      camera.position.set(6.8 + sway, 13.8, 9.6 - sway * 0.25)
+      camera.lookAt(0, 0.15, -0.35)
 
       const count = Math.min(8, lookNow.walkers.length)
       const nextWalkers = `${lookNow.faction}:${count}`
@@ -158,9 +158,9 @@ export function TownScene({ look }: { look: TownLook }) {
         }
         const img = tex?.image as { width?: number; height?: number } | undefined
         const aspect = (img?.width ?? 2) / Math.max(1, img?.height ?? 3)
-        const tall = 1.15
+        const tall = 0.92
         sprite.scale.set(tall * aspect, tall, 1)
-        const spots: [number, number][] = [[-3.5, -0.7], [3.4, -0.8], [-2.8, 2.4], [2.8, 2.3], [-1.4, -2.8], [1.6, -2.9], [-3.8, 1.4], [3.6, 1.3]]
+        const spots: [number, number][] = [[-1.7, 0.55], [1.9, 0.45], [-0.4, 2.55], [2.2, 2.15], [-2.4, -0.15], [0.7, -2.55], [-3.6, 0.55], [3.5, 0.35]]
         const spot = spots[i % spots.length]
         const bob = Math.abs(Math.sin(t * 5 + i)) * 0.03
         group.position.set(spot[0] + Math.sin(t * 0.35 + i) * 0.06, bob, spot[1] + Math.cos(t * 0.3 + i) * 0.05)
@@ -216,24 +216,18 @@ export function TownScene({ look }: { look: TownLook }) {
 
 function buildTown(root: THREE.Group, look: TownLook) {
   const grog = look.faction === "grog"
+  const grassMap = grassTexture(grog)
   const grass = new THREE.Mesh(
     new THREE.PlaneGeometry(48, 48, 1, 1),
-    new THREE.MeshStandardMaterial({ color: grog ? "#6a8a3e" : "#6fbf4a", roughness: 0.96 }),
+    new THREE.MeshStandardMaterial({ map: grassMap, color: grog ? "#d5e2b0" : "#ffffff", roughness: 0.96 }),
   )
   grass.rotation.x = -Math.PI / 2
   grass.receiveShadow = true
   root.add(grass)
 
-  for (const [x, z, r, c] of [[-4, 3, 3.2, "#7dcc52"], [5, -2, 2.6, "#63b244"], [-2, -5, 2.2, "#86d45a"], [3, 5, 2.4, "#5eae40"]] as const) {
-    const patch = new THREE.Mesh(new THREE.CircleGeometry(r, 18), new THREE.MeshStandardMaterial({ color: grog ? "#5d7a38" : c, roughness: 0.95 }))
-    patch.rotation.x = -Math.PI / 2
-    patch.position.set(x, 0.015, z)
-    root.add(patch)
-  }
-
   const dirt = new THREE.Mesh(
     new THREE.CircleGeometry(5.6, 36),
-    new THREE.MeshStandardMaterial({ color: grog ? "#9a7a4c" : "#d2b072", roughness: 0.92 }),
+    new THREE.MeshStandardMaterial({ map: dirtTexture(grog), color: "#ffffff", roughness: 0.92 }),
   )
   dirt.rotation.x = -Math.PI / 2
   dirt.position.y = 0.03
@@ -244,6 +238,13 @@ function buildTown(root: THREE.Group, look: TownLook) {
   path(root, -5.4, 0.6, 5.6, -0.4, 0.5)
   path(root, 0.2, 0.1, 2.4, -4.6, 0.42)
   path(root, -1.2, 1.4, -4.8, 3.6, 0.38)
+  path(root, -2.4, -0.2, -0.2, 0.1, 0.28)
+  path(root, 0.2, 0.1, 2.6, 1.5, 0.28)
+  for (let i = 0; i < 14; i++) {
+    const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.04, 7), new THREE.MeshStandardMaterial({ color: "#c4b49a", roughness: 0.9 }))
+    stone.position.set(-0.4 + (i % 7) * 0.28, 0.05, 0.4 + Math.floor(i / 7) * 0.32)
+    root.add(stone)
+  }
 
   if (look.shore || look.levels.dock > 0) {
     const water = new THREE.Mesh(
@@ -260,18 +261,34 @@ function buildTown(root: THREE.Group, look: TownLook) {
   quarry(root, -8.6, -6.4)
 
   const treeSpots: [number, number, number][] = []
-  for (let i = 0; i < 34; i++) {
-    const a = i * 2.15
-    const ring = 7.6 + (i % 5) * 0.95
-    const x = Math.cos(a) * ring + ((i * 3) % 5) * 0.18
-    const z = Math.sin(a) * ring * 0.92
-    if (z > 5.4 && Math.abs(x) < 3.2) continue
-    treeSpots.push([x, z, 1.15 + (i % 4) * 0.16])
+  for (let i = 0; i < 72; i++) {
+    const a = i * 1.37
+    const ring = 7.2 + (i % 7) * 0.72
+    const x = Math.cos(a) * ring + ((i * 3) % 5) * 0.16
+    const z = Math.sin(a) * ring * 0.9
+    if (z > 5.6 && Math.abs(x) < 3.4) continue
+    treeSpots.push([x, z, 0.95 + (i % 5) * 0.14])
   }
-  treeSpots.push([-4.2, -6.8, 1.4], [5.2, 6.4, 1.3], [-7.0, 4.6, 1.2], [7.2, -5.6, 1.35], [-5.4, 3.2, 1.05], [5.6, 2.8, 1.0])
+  treeSpots.push([-4.2, -6.8, 1.45], [5.2, 6.4, 1.35], [-7.0, 4.6, 1.25], [7.2, -5.6, 1.4], [-5.4, 3.2, 1.1], [5.6, 2.8, 1.05], [-8.4, -2.2, 1.5], [8.6, 1.4, 1.45])
   for (const [x, z, s] of treeSpots) tree(root, x, z, s, grog)
-  for (const [x, z] of [[-4.6, 2.2], [4.8, 1.4], [-2.2, 4.6], [3.4, -4.8], [5.6, -2.2], [-5.4, -1.6]] as const) bush(root, x, z, grog)
-  for (const [x, z, s] of [[-5.8, -4.2, 0.45], [6.2, 3.6, 0.38], [-7.4, 1.2, 0.5], [2.2, 6.6, 0.32]] as const) rock(root, x, z, s)
+  for (const [x, z] of [[-4.6, 2.2], [4.8, 1.4], [-2.2, 4.6], [3.4, -4.8], [5.6, -2.2], [-5.4, -1.6], [-6.2, 2.8], [6.4, 0.4], [-1.6, 5.4], [2.8, 5.2]] as const) bush(root, x, z, grog)
+  for (const [x, z, s] of [[-5.8, -4.2, 0.45], [6.2, 3.6, 0.38], [-7.4, 1.2, 0.5], [2.2, 6.6, 0.32], [-9.2, 3.4, 0.7], [8.8, -2.8, 0.62], [-3.4, -7.6, 0.55]] as const) rock(root, x, z, s)
+  cliff(root, -9.6, -11.4, 3.4)
+  cliff(root, -4.2, -12.6, 3.8)
+  cliff(root, 2.4, -12.2, 3.2)
+  cliff(root, 8.8, -10.8, 3.6)
+  cliff(root, 12.4, -6.2, 2.6)
+  cliff(root, -12.2, -5.4, 2.8)
+  for (let i = 0; i < 70; i++) {
+    const a = i * 1.9
+    const r = 3.6 + (i % 8) * 0.62
+    tuft(root, Math.cos(a) * r, Math.sin(a) * r * 0.85, grog, i)
+  }
+  for (let i = 0; i < 54; i++) flower(root, Math.cos(i * 2.3) * (4.4 + (i % 5) * 0.7), Math.sin(i * 1.7) * (4.0 + (i % 4) * 0.65), i)
+  place(root, tent(grog ? "#8a4030" : "#c9843a"), -1.6, 3.4, false)
+  place(root, tent("#d8c48a"), 1.5, 3.5, false)
+  place(root, hut(grog), -4.6, -0.6, false)
+  place(root, hut(grog), 4.5, 2.2, false)
 
   const wallR = 5.3 + Math.min(3, look.levels.walls) * 0.25
   if (look.levels.walls > 0) palisade(root, wallR, look.levels.walls, grog, look.pulse === "walls", look.levels.walls >= 2)
@@ -313,6 +330,11 @@ function buildTown(root: THREE.Group, look: TownLook) {
   banner(root, -0.9, 0.2, grog ? "#6a3020" : "#2f5f8a")
   banner(root, 0.8, -0.6, grog ? "#8a4030" : "#c45032")
   banner(root, 2.2, 0.3, "#e0c36a")
+  hayBale(root, -2.8, 1.2)
+  hayBale(root, 3.0, -1.4)
+  crate(root, -0.6, 1.6)
+  crate(root, 1.6, -1.5)
+  crate(root, -3.2, 0.4)
 }
 
 function place(root: THREE.Group, obj: THREE.Object3D, x: number, z: number, pulse: boolean) {
@@ -370,7 +392,7 @@ function longhouse(w: number, d: number, h: number, grog: boolean, hall: boolean
   braceR.rotation.z = -0.55
   g.add(braceR)
   const roofMat = new THREE.MeshStandardMaterial({ map: thatchTexture(grog, hall), roughness: 0.92, side: THREE.DoubleSide })
-  const roof = new THREE.Mesh(gableRoof(w + 0.52, d + 0.46, 1.08), roofMat)
+  const roof = new THREE.Mesh(gableRoof(w + 0.58, d + 0.5, 1.28), roofMat)
   roof.position.y = h + 0.1
   roof.castShadow = true
   g.add(roof)
@@ -378,7 +400,7 @@ function longhouse(w: number, d: number, h: number, grog: boolean, hall: boolean
   eave.position.y = h + 0.12
   g.add(eave)
   const ridge = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, 0.08, 0.1), timber)
-  ridge.position.set(0, h + 1.1, 0)
+  ridge.position.set(0, h + 1.4, 0)
   g.add(ridge)
   const door = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.7, 0.07), new THREE.MeshStandardMaterial({ color: "#3a2416" }))
   door.position.set(0, 0.38, d / 2 + 0.03)
@@ -418,7 +440,34 @@ function longhouse(w: number, d: number, h: number, grog: boolean, hall: boolean
     curl.position.set(side * (w / 2 + 0.22), h + 0.62, 0)
     curl.rotation.y = side > 0 ? 0 : Math.PI
     g.add(curl)
+    if (hall) {
+      const snout = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.16), timber)
+      snout.position.set(side * (w / 2 + 0.28), h + 0.95, 0)
+      g.add(snout)
+      const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.12), timber)
+      jaw.position.set(side * (w / 2 + 0.34), h + 0.84, 0)
+      g.add(jaw)
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), new THREE.MeshStandardMaterial({ color: "#f0d48a", emissive: "#c9a24a", emissiveIntensity: 0.4 }))
+      eye.position.set(side * (w / 2 + 0.22), h + 1.02, 0.08)
+      g.add(eye)
+    }
   }
+  return g
+}
+
+function hut(grog: boolean) {
+  const g = new THREE.Group()
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.7, 0.7, 10), new THREE.MeshStandardMaterial({ color: grog ? "#6a4a32" : "#c4a06a", roughness: 0.88 }))
+  wall.position.y = 0.35
+  wall.castShadow = true
+  g.add(wall)
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(0.86, 0.7, 10), new THREE.MeshStandardMaterial({ map: thatchTexture(grog, false), roughness: 0.94 }))
+  roof.position.y = 1.02
+  roof.castShadow = true
+  g.add(roof)
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.38, 0.06), new THREE.MeshStandardMaterial({ color: "#3a2416" }))
+  door.position.set(0, 0.22, 0.68)
+  g.add(door)
   return g
 }
 
@@ -672,47 +721,93 @@ function smokeTexture() {
   return tex
 }
 
+function grassTexture(grog: boolean) {
+  const c = document.createElement("canvas")
+  c.width = 512
+  c.height = 512
+  const g = c.getContext("2d")!
+  g.fillStyle = grog ? "#5d7a38" : "#62b044"
+  g.fillRect(0, 0, 512, 512)
+  for (let i = 0; i < 180; i++) {
+    g.fillStyle = i % 3 === 0 ? "rgba(120,196,70,0.35)" : i % 3 === 1 ? "rgba(70,140,48,0.28)" : "rgba(150,210,80,0.22)"
+    g.beginPath()
+    g.ellipse((i * 97) % 512, (i * 53) % 512, 18 + (i % 16), 10 + (i % 9), i, 0, Math.PI * 2)
+    g.fill()
+  }
+  for (let i = 0; i < 7000; i++) {
+    const x = (i * 73 + (i % 11) * 17) % 512
+    const y = (i * 41 + (i % 7) * 13) % 512
+    g.strokeStyle = i % 4 === 0 ? "#7dcc52" : i % 4 === 1 ? "#4e9a38" : i % 4 === 2 ? "#6fbf4a" : "#8ad45c"
+    g.lineWidth = 1
+    g.beginPath()
+    g.moveTo(x, y)
+    g.lineTo(x + ((i % 5) - 2) * 0.6, y - 4 - (i % 5))
+    g.stroke()
+  }
+  for (let i = 0; i < 90; i++) {
+    g.fillStyle = i % 3 === 0 ? "#f2d36a" : i % 3 === 1 ? "#f7f3ea" : "#e28ab0"
+    g.beginPath()
+    g.arc((i * 67 + 11) % 512, (i * 97 + 19) % 512, 2.4, 0, Math.PI * 2)
+    g.fill()
+  }
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = THREE.RepeatWrapping
+  tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(10, 10)
+  return tex
+}
+
+function dirtTexture(grog: boolean) {
+  const c = document.createElement("canvas")
+  c.width = 256
+  c.height = 256
+  const g = c.getContext("2d")!
+  g.fillStyle = grog ? "#9a7a4c" : "#c9a56a"
+  g.fillRect(0, 0, 256, 256)
+  for (let i = 0; i < 700; i++) {
+    g.fillStyle = i % 2 ? "rgba(120,86,42,0.28)" : "rgba(232,206,150,0.28)"
+    g.fillRect((i * 37) % 256, (i * 19) % 256, 3 + (i % 4), 2 + (i % 3))
+  }
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = THREE.RepeatWrapping
+  tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(3, 3)
+  return tex
+}
+
 function thatchTexture(grog: boolean, hall: boolean) {
   const c = document.createElement("canvas")
   c.width = 256
   c.height = 256
   const g = c.getContext("2d")!
-  g.fillStyle = grog ? "#6a4a28" : hall ? "#c4923a" : "#d4a24a"
+  g.fillStyle = grog ? "#7a5530" : hall ? "#c9a056" : "#d4ae62"
   g.fillRect(0, 0, 256, 256)
-  for (let y = 0; y < 256; y += 6) {
-    for (let x = 0; x < 256; x += 10) {
-      const shade = ((x * 3 + y * 5) % 7)
-      g.fillStyle = shade < 2 ? "#8a5a22" : shade < 4 ? "#e0b45a" : "#c48a32"
-      g.fillRect(x + ((y / 6) % 2) * 4, y, 8, 5)
-    }
-    g.strokeStyle = "rgba(90,50,16,0.35)"
+  for (let i = 0; i < 900; i++) {
+    const x = (i * 47 + (i % 9) * 13) % 256
+    const y = (i * 29 + (i % 5) * 7) % 256
+    const len = 10 + (i % 11)
+    g.strokeStyle = i % 4 === 0 ? "rgba(92,58,22,0.55)" : i % 3 === 0 ? "rgba(232,196,110,0.55)" : "rgba(168,112,42,0.45)"
+    g.lineWidth = 1 + (i % 3) * 0.4
     g.beginPath()
-    g.moveTo(0, y + 5)
-    g.lineTo(256, y + 5)
+    g.moveTo(x, y)
+    g.quadraticCurveTo(x + 2, y + len * 0.5, x + ((i % 5) - 2), y + len)
     g.stroke()
   }
-  for (let y = 0; y < 256; y += 3) {
-    g.strokeStyle = y % 9 === 0 ? "rgba(80,42,16,0.38)" : "rgba(255,220,150,0.2)"
-    g.lineWidth = 1.2
+  for (let y = 18; y < 256; y += 28 + (y % 7)) {
+    g.strokeStyle = "rgba(110,68,24,0.28)"
+    g.lineWidth = 2
     g.beginPath()
     g.moveTo(0, y)
-    for (let x = 0; x <= 256; x += 16) g.lineTo(x, y + ((x + y) % 7) - 3)
-    g.stroke()
-  }
-  for (let i = 0; i < 80; i++) {
-    g.strokeStyle = i % 2 ? "rgba(120,70,28,0.28)" : "rgba(255,230,170,0.16)"
-    g.beginPath()
-    const x = (i * 37) % 256
-    const y = (i * 53) % 256
-    g.moveTo(x, y)
-    g.lineTo(x + 10, y + 18)
+    for (let x = 0; x <= 256; x += 18) g.lineTo(x, y + ((x + y) % 5) - 2)
     g.stroke()
   }
   const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.wrapS = THREE.RepeatWrapping
   tex.wrapT = THREE.RepeatWrapping
-  tex.repeat.set(2, 2)
+  tex.repeat.set(1.4, 1.6)
   return tex
 }
 
@@ -745,7 +840,7 @@ function path(root: THREE.Group, x1: number, z1: number, x2: number, z2: number,
   const len = Math.hypot(dx, dz)
   const mesh = new THREE.Mesh(
     new THREE.BoxGeometry(len, 0.04, width),
-    new THREE.MeshStandardMaterial({ color: "#d2b07a", roughness: 0.9 }),
+    new THREE.MeshStandardMaterial({ map: dirtTexture(false), color: "#f0d7a8", roughness: 0.92 }),
   )
   mesh.position.set((x1 + x2) / 2, 0.04, (z1 + z2) / 2)
   mesh.rotation.y = -Math.atan2(dz, dx)
@@ -814,6 +909,48 @@ function tent(cloth: string) {
   return g
 }
 
+function cliff(root: THREE.Group, x: number, z: number, s: number) {
+  const rockMat = new THREE.MeshStandardMaterial({ color: "#9a9488", roughness: 0.94 })
+  const shade = new THREE.MeshStandardMaterial({ color: "#7d786e", roughness: 0.96 })
+  for (let i = 0; i < 8; i++) {
+    const mesh = new THREE.Mesh(new THREE.DodecahedronGeometry(s * (0.38 + (i % 4) * 0.16), 0), i % 2 ? rockMat : shade)
+    mesh.position.set(x + (i - 3.5) * 0.62, s * (0.28 + (i % 3) * 0.22), z + ((i * 3) % 5) * 0.28)
+    mesh.rotation.set(0.25, i * 0.4, 0.15)
+    mesh.scale.set(1.15, 1.35 + (i % 3) * 0.2, 0.9)
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    root.add(mesh)
+  }
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(s * 0.55, 7, 5), new THREE.MeshStandardMaterial({ color: "#6f9a48", roughness: 0.95 }))
+  cap.position.set(x, s * 0.95, z)
+  cap.scale.set(1.6, 0.35, 1.1)
+  root.add(cap)
+}
+
+function tuft(root: THREE.Group, x: number, z: number, grog: boolean, i: number) {
+  for (let k = 0; k < 3; k++) {
+    const mesh = new THREE.Mesh(
+      new THREE.ConeGeometry(0.07, 0.28 + ((i + k) % 3) * 0.05, 5),
+      new THREE.MeshStandardMaterial({ color: grog ? "#4e6a32" : k === 1 ? "#7dcc52" : "#4e9a38", roughness: 0.9 }),
+    )
+    mesh.position.set(x + (k - 1) * 0.06, 0.14, z + (k % 2) * 0.04)
+    mesh.rotation.z = (k - 1) * 0.25
+    root.add(mesh)
+  }
+}
+
+function flower(root: THREE.Group, x: number, z: number, i: number) {
+  const color = i % 3 === 0 ? "#f2d36a" : i % 3 === 1 ? "#f7f3ea" : "#e28ab0"
+  for (let k = 0; k < 3; k++) {
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 4), new THREE.MeshStandardMaterial({ color: "#3d7a32" }))
+    stem.position.set(x + (k - 1) * 0.08, 0.1, z + (k % 2) * 0.05)
+    root.add(stem)
+    const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), new THREE.MeshStandardMaterial({ color }))
+    bloom.position.set(x + (k - 1) * 0.08, 0.22, z + (k % 2) * 0.05)
+    root.add(bloom)
+  }
+}
+
 function bush(root: THREE.Group, x: number, z: number, grog: boolean) {
   const mesh = new THREE.Mesh(
     new THREE.SphereGeometry(0.38, 8, 6),
@@ -833,43 +970,75 @@ function rock(root: THREE.Group, x: number, z: number, s: number) {
   root.add(mesh)
 }
 
+const foliageMaps = new Map<string, THREE.CanvasTexture>()
+
+function foliageTexture(colors: string[]) {
+  const key = colors.join("|")
+  const hit = foliageMaps.get(key)
+  if (hit) return hit
+  const c = document.createElement("canvas")
+  c.width = 256
+  c.height = 256
+  const g = c.getContext("2d")!
+  g.clearRect(0, 0, 256, 256)
+  for (let i = 0; i < 220; i++) {
+    const x = 28 + ((i * 47) % 200)
+    const y = 24 + ((i * 31) % 200)
+    const dx = x - 128
+    const dy = y - 128
+    if (dx * dx + dy * dy > 118 * 118) continue
+    g.fillStyle = colors[i % colors.length]
+    g.beginPath()
+    g.ellipse(x, y, 10 + (i % 7), 6 + (i % 5), i * 0.4, 0, Math.PI * 2)
+    g.fill()
+  }
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  foliageMaps.set(key, tex)
+  return tex
+}
+
 function tree(root: THREE.Group, x: number, z: number, scale: number, grog: boolean) {
   const g = new THREE.Group()
   const bark = new THREE.MeshStandardMaterial({ color: "#5a3a20", roughness: 0.86 })
   const pine = Math.abs(Math.round(x * 2 + z)) % 3 === 0
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.14, pine ? 1.7 : 1.45, 7), bark)
-  trunk.position.y = pine ? 0.85 : 0.72
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.15, pine ? 1.7 : 1.35, 7), bark)
+  trunk.position.y = pine ? 0.85 : 0.68
+  trunk.rotation.z = ((Math.round(x) % 3) - 1) * 0.04
   trunk.castShadow = true
   g.add(trunk)
-  const greens = grog ? ["#2c4a28", "#3a5a30", "#243e24", "#466440"] : ["#2a742e", "#3d9636", "#4eae40", "#1f6428", "#63b848", "#347e32", "#78c454"]
+  const autumn = !grog && Math.abs(Math.round(x * 3 + z * 2)) % 4 === 0
+  const colors = grog
+    ? ["#2c4a28", "#3a5a30", "#466440", "#243e24"]
+    : autumn
+      ? ["#c46a28", "#d4892a", "#b85a22", "#e0a03a", "#8a6a28"]
+      : ["#2f8a34", "#3d9636", "#4eae40", "#63b848", "#245c28", "#78c454"]
+  const leaf = new THREE.MeshStandardMaterial({
+    map: foliageTexture(colors),
+    transparent: true,
+    alphaTest: 0.35,
+    side: THREE.DoubleSide,
+    roughness: 0.9,
+  })
   if (pine) {
-    for (let i = 0; i < 4; i++) {
-      const crown = new THREE.Mesh(
-        new THREE.ConeGeometry(0.72 - i * 0.12, 0.7, 8),
-        new THREE.MeshStandardMaterial({ color: greens[(Math.abs(Math.round(x + z)) + i) % greens.length], roughness: 0.9 }),
-      )
-      crown.position.y = 1.15 + i * 0.38
-      crown.castShadow = true
-      g.add(crown)
+    for (let i = 0; i < 5; i++) {
+      const card = new THREE.Mesh(new THREE.PlaneGeometry(1.35 - i * 0.16, 0.7), leaf)
+      card.position.y = 1.05 + i * 0.32
+      card.rotation.y = i * 0.7
+      card.castShadow = true
+      g.add(card)
+      const cross = card.clone()
+      cross.rotation.y += Math.PI / 2
+      g.add(cross)
     }
   } else {
-    for (const [bx, by, bz, rz] of [[-0.28, 1.05, 0.06, 0.85], [0.3, 1.18, -0.1, -0.8], [0.02, 1.32, 0.22, 0.15], [-0.1, 1.4, -0.2, -0.3]] as const) {
-      const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 0.62, 5), bark)
-      branch.position.set(bx, by, bz)
-      branch.rotation.z = rz
-      g.add(branch)
-    }
-    for (let i = 0; i < 18; i++) {
-      const a = i * 1.7
-      const r = 0.16 + (i % 4) * 0.05
-      const crown = new THREE.Mesh(
-        new THREE.SphereGeometry(r, 6, 5),
-        new THREE.MeshStandardMaterial({ color: greens[(Math.abs(Math.round(x * 5 + z)) + i) % greens.length], roughness: 0.94 }),
-      )
-      crown.position.set(Math.cos(a) * (0.18 + (i % 5) * 0.08), 1.35 + (i % 6) * 0.12, Math.sin(a) * (0.16 + (i % 4) * 0.07))
-      crown.scale.set(1.2, 0.7, 1.05)
-      crown.castShadow = true
-      g.add(crown)
+    for (let i = 0; i < 6; i++) {
+      const card = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.35), leaf)
+      card.position.set(Math.cos(i) * 0.12, 1.45 + (i % 3) * 0.12, Math.sin(i * 1.3) * 0.1)
+      card.rotation.y = i * 0.55
+      card.rotation.z = ((i % 3) - 1) * 0.12
+      card.castShadow = true
+      g.add(card)
     }
   }
   g.position.set(x, 0, z)
@@ -929,6 +1098,21 @@ function pen(root: THREE.Group, x: number, z: number, grog: boolean) {
     beast.castShadow = true
     root.add(beast)
   }
+}
+
+function hayBale(root: THREE.Group, x: number, z: number) {
+  const bale = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.42, 10), new THREE.MeshStandardMaterial({ color: "#d2b24a", roughness: 0.92 }))
+  bale.rotation.z = Math.PI / 2
+  bale.position.set(x, 0.22, z)
+  bale.castShadow = true
+  root.add(bale)
+}
+
+function crate(root: THREE.Group, x: number, z: number) {
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 0.32), new THREE.MeshStandardMaterial({ color: "#8a6238", roughness: 0.84 }))
+  box.position.set(x, 0.14, z)
+  box.castShadow = true
+  root.add(box)
 }
 
 function banner(root: THREE.Group, x: number, z: number, cloth: string) {
