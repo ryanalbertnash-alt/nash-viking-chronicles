@@ -509,9 +509,9 @@ select.arm { width: 100%; min-height: 40px; font-size: 16px; background: #120e0b
 .mount-token .bob { position: relative; width: 32px; height: 24px; }
 .mount-token .beast { width: 32px; height: 20px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.75)); }
 .mount-token .face { position: absolute; left: 14px; top: 0; width: 9px; height: 9px; border-radius: 50%; object-fit: cover; border: 1px solid var(--gold); }
-.mount-token.painted { width: 42px; }
-.mount-token.painted .bob { width: 42px; height: 54px; }
-.mount-token .standee { width: 40px; height: 52px; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 1px 2px rgba(0,0,0,.8)); }
+.mount-token.painted { width: 28px; }
+.mount-token.painted .bob { width: 28px; height: 36px; }
+.mount-token .standee { width: 26px; height: 34px; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 1px 2px rgba(0,0,0,.8)); }
 .mount-token .base { display: block; width: 16px; height: 5px; margin: -3px auto 0; border-radius: 50%; background: #1a1410; box-shadow: 0 0 0 1px #c9a15a; }
 .dest-search { display: flex; gap: 6px; pointer-events: auto; margin-top: 6px; }
 .dest-search input {
@@ -587,8 +587,8 @@ select.arm { width: 100%; min-height: 40px; font-size: 16px; background: #120e0b
 .town-arrival h2 { font-family: Cinzel, Palatino, serif; margin: 0; }
 .b3-stage-wrap { position: relative; flex: 1; min-height: 0; }
 .b3-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.b3-tag { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); text-align: center; min-width: 64px; }
-.b3-tag b { display: block; color: #fff8e8; font-size: 11px; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+.b3-tag { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); text-align: center; min-width: 44px; max-width: 78px; }
+.b3-tag b { display: block; color: #fff8e8; font-size: 9px; text-shadow: 0 1px 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .b3-tag i { display: block; height: 5px; margin-top: 2px; background: rgba(0,0,0,.55); border-radius: 99px; overflow: hidden; }
 .b3-tag em { display: block; height: 100%; background: #3dcc62; }
 .b3-tag.def em { background: #e24b3c; }

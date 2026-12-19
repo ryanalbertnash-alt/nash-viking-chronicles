@@ -214,8 +214,9 @@ export function WarMap({
       if (p.id === you.id) continue
       const friend = you.friendIds.includes(p.id)
       const ride = riderHtml(p.faction ?? "viking", p.leaderArt, p.name, p.heading, p.speed, friend, `ride-${p.id}`, glance)
-      const spread = glance ? 0.00018 : 0.0007
-      put(`ride:${p.id}`, p.lng + Math.cos(rideN * 1.7) * spread, p.lat + Math.sin(rideN * 1.7) * spread * 0.7, ride, "center")
+      const spread = glance ? 0.00042 : 0.0026
+      const ring = 1 + Math.floor(rideN / 8)
+      put(`ride:${p.id}`, p.lng + Math.cos(rideN * 2.15) * spread * ring, p.lat + Math.sin(rideN * 2.15) * spread * ring * 0.72, ride, "center")
       rideN += 1
     }
     const face = you.champions[0]?.art ?? null
