@@ -231,7 +231,8 @@ export function WarMap({
       const lat = march.fromLat + (march.toLat - march.fromLat) * t
       const lng = march.fromLng + (march.toLng - march.fromLng) * t
       const token = riderHtml(march.faction, null, march.label, 0, 12, march.ownerId !== you.id && you.friendIds.includes(march.ownerId), `march-${march.id}`, glance)
-      put(`march:${march.id}`, lng, lat, token, "center")
+      const spot = clearOfTowns(lng, lat, towns, glance)
+      put(`march:${march.id}`, spot.lng, spot.lat, token, "center")
     }
     const marchSrc = map.getSource("marches") as maplibregl.GeoJSONSource | undefined
     marchSrc?.setData({
@@ -266,7 +267,7 @@ export function WarMap({
 }
 
 function clearOfTowns(lng: number, lat: number, towns: { lng: number; lat: number }[], glance: boolean) {
-  const gap = glance ? 0.0016 : 0.0062
+  const gap = glance ? 0.0022 : 0.0094
   let nextLng = lng
   let nextLat = lat
   for (const town of towns) {
