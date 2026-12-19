@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import * as THREE from "three"
 import { asset } from "@/art"
-import { makeFigure, poseFigure } from "@/figures"
 import { playSfx } from "@/audio"
 import { Button } from "@/components/ui/button"
 import { championClass } from "@/shared/army.ts"
@@ -524,16 +523,22 @@ export function Battle3D({
         const foe = fighters.find((v) => v.alive && v.side !== u.side)
         const face = foe ? Math.atan2((foe.x - u.x) * 5.4, (foe.z - u.z) * 4.2) : (u.side === "atk" ? Math.PI / 2 : -Math.PI / 2)
         piece.rotation.set(0, face, 0)
-        const figure = piece.getObjectByName("figure")
-        if (figure) {
-          const pose = u.state === "dead" ? "dead" : u.state === "run" ? "walk" : u.state === "attack" ? "attack" : u.state === "shoot" ? "shoot" : u.state === "hit" ? "hit" : "idle"
-          poseFigure(figure, time + u.z, pose, u.fall)
-          figure.traverse((obj) => {
-            const mesh = obj as THREE.Mesh
-            const mat = mesh.material as THREE.MeshStandardMaterial | undefined
-            if (mat && "emissive" in mat) mat.emissive = new THREE.Color(u.flash > 0 ? "#662018" : "#000000")
-          })
+        const tex = textures.get(u.art)
+        const standee = piece.getObjectByName("standee") as THREE.Sprite | undefined
+        if (tex && standee) {
+          if (standee.material.map !== tex) {
+            standee.material.map = tex
+            standee.material.needsUpdate = true
+            const img = tex.image as { width?: number; height?: number }
+            const aspect = (img.width ?? 2) / Math.max(1, img.height ?? 3)
+            const tall = u.hero ? 2.05 : u.cls === "monster" ? 2.25 : 1.7
+            standee.scale.set(tall * aspect, tall, 1)
+          }
+          standee.material.color = u.flash > 0 ? new THREE.Color("#ffb0a8") : new THREE.Color("#ffffff")
+          standee.material.rotation = u.state === "dead" ? u.fall * 1.25 * (u.side === "atk" ? -1 : 1) : Math.sin(time * (u.state === "run" ? 10 : 2) + u.z) * 0.04
+          standee.position.y = u.state === "run" ? Math.abs(Math.sin(time * 10)) * 0.05 : 0.08
         }
+        piece.rotation.set(0, 0, 0)
         const ring = piece.getObjectByName("focus")
         if (ring) ring.visible = focus.id === u.id && u.alive
       }
@@ -558,7 +563,7 @@ export function Battle3D({
             hostLabels.appendChild(tag)
           }
           const wpos = worldOf(u)
-          const projected = new THREE.Vector3(wpos.x, u.hero ? 1.7 : 1.45, wpos.z).project(camera)
+          const projected = new THREE.Vector3(wpos.x, u.hero ? 2.35 : 1.95, wpos.z).project(camera)
           const x = (projected.x * 0.5 + 0.5) * w
           const y = (-projected.y * 0.5 + 0.5) * h
           tag.style.transform = `translate(${x}px, ${y}px) translate(-50%, -110%)`
@@ -687,16 +692,11 @@ function makePiece(u: Fighter) {
   rim.rotation.x = Math.PI / 2
   rim.position.y = 0.1
   body.add(rim)
-  const figure = makeFigure({
-    faction: u.faction,
-    hero: u.hero,
-    ranged: u.cls === "archer",
-    monster: u.cls === "monster",
-    seed: u.name.length + u.z * 10,
-  })
-  figure.name = "figure"
-  figure.scale.multiplyScalar(u.hero ? 1.45 : 1.28)
-  body.add(figure)
+  const standee = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, alphaTest: 0.25 }))
+  standee.name = "standee"
+  standee.center.set(0.5, 0)
+  standee.position.y = 0.08
+  body.add(standee)
   group.add(body)
   const focus = new THREE.Mesh(
     new THREE.RingGeometry(baseR + 0.06, baseR + 0.14, 28),
