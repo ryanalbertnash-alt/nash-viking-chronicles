@@ -5,6 +5,9 @@ import type { PrivateYou } from "@/shared/types.ts"
 
 type Levels = { hall: number; forge: number; walls: number; dock: number; yard: number; shrine: number }
 
+const VIKING_WALK = ["ryan", "lana", "kali", "billy", "emma", "ralph", "james", "anna"]
+const GROG_WALK = ["gorgrath", "mogdura", "brakka", "zug", "sharga", "krull", "grimtusk", "urzog"]
+
 export function VillageView({
   you, onClose, onBuild, pulse,
 }: {
@@ -26,9 +29,10 @@ export function VillageView({
     if (!ctx) return
     let frame = 0
     let alive = true
-    const faces = you.champions.slice(0, 8).map((c) => {
+    const ids = you.faction === "grog" ? GROG_WALK : VIKING_WALK
+    const faces = ids.map((id) => {
       const img = new Image()
-      img.src = asset(c.art)
+      img.src = asset(`standees/${id}.png`)
       return img
     })
     const draw = () => {
@@ -85,269 +89,325 @@ function paint(
 ) {
   const grog = you.faction === "grog"
   const t = frame / 60
-  const ox = w * 0.52
-  const oy = h * 0.34
-  const tile = Math.min(w, h) / 14
-  const project = (x: number, y: number, z = 0): [number, number] => [
-    ox + (x - y) * tile * 0.55,
-    oy + (x + y) * tile * 0.28 - z,
-  ]
   ctx.clearRect(0, 0, w, h)
-  const sky = ctx.createLinearGradient(0, 0, 0, h * 0.45)
-  sky.addColorStop(0, grog ? "#2c261c" : "#87a888")
-  sky.addColorStop(1, grog ? "#4a4030" : "#c3d2a4")
+  const sky = ctx.createLinearGradient(0, 0, 0, h)
+  sky.addColorStop(0, grog ? "#3a3428" : "#8fb56a")
+  sky.addColorStop(1, grog ? "#2a261c" : "#6a9a48")
   ctx.fillStyle = sky
   ctx.fillRect(0, 0, w, h)
-  for (let y = -2; y < 12; y++) {
-    for (let x = -2; x < 12; x++) {
-      const grass = grog ? ((x + y) % 2 ? "#3e4630" : "#4a5338") : ((x + y) % 2 ? "#5f8f45" : "#6ea250")
-      const field = y > 7 && x < 3
-      diamond(ctx, project(x, y), tile, field ? (grog ? "#6a6230" : "#d2b24a") : grass)
-    }
+
+  for (let i = 0; i < 180; i++) {
+    ctx.fillStyle = grog ? (i % 2 ? "#3e4630" : "#4a4030") : (i % 2 ? "#5f8f45" : "#6ea250")
+    ctx.beginPath()
+    ctx.ellipse((i * 97) % w, (i * 53) % h, 18, 10, 0, 0, Math.PI * 2)
+    ctx.fill()
   }
-  for (const [x, y] of [[-1, 2], [10, 1], [9, 8], [-1, 9], [3, -1]]) {
-    const [sx, sy] = project(x, y)
-    tree(ctx, sx, sy, grog, t + x)
-  }
-  const spread = 3 + you.hall
-  if (you.walls >= 2) ring(ctx, project, spread + 0.4, you.walls, grog, true, pulse === "walls", t)
-  else if (you.walls >= 1) ring(ctx, project, spread, 1, grog, false, pulse === "walls", t)
-  house(ctx, project, 4, 4, 1.6 + you.hall * 0.25, 1.1, grog ? "#5a4030" : "#c4a06a", grog ? "#3a2a18" : "#6e8f62", pulse === "hall", t, true)
-  if (you.forge > 0) house(ctx, project, 2.2, 5.2, 1.1, 0.8, "#6a5a4a", "#2a2a2a", pulse === "forge", t, false)
-  if (you.yard > 0) yard(ctx, project, 6.2, 5.4, you.yard, grog, pulse === "yard", t)
-  if (you.shrine > 0) shrine(ctx, project, 5.5, 2.4, you.shrine, grog, pulse === "shrine", t)
-  if (you.dock > 0) dock(ctx, project, 3.2, 8.2, you.dock, grog, pulse === "dock", t)
-  plaza(ctx, project, 4.2, 5.6, grog)
-  const walkers = Math.min(12, 4 + Math.floor(you.companies.reduce((s, c) => s + c.strength, 0) / 24))
+
+  field(ctx, w * 0.78, h * 0.12, w * 0.2, h * 0.22, grog)
+  field(ctx, w * 0.8, h * 0.38, w * 0.18, h * 0.2, grog)
+  rock(ctx, w * 0.08, h * 0.18, 28)
+  rock(ctx, w * 0.12, h * 0.28, 18)
+  cave(ctx, w * 0.06, h * 0.12)
+
+  const cx = w * 0.46
+  const cy = h * 0.52
+  const rx = Math.min(w, h) * 0.36
+  const ry = Math.min(w, h) * 0.3
+
+  ctx.fillStyle = grog ? "#4a4030" : "#c4a06a"
+  ctx.beginPath()
+  ctx.ellipse(cx, cy, rx * 0.92, ry * 0.92, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  path(ctx, cx, cy + ry * 0.7, cx, cy - ry * 0.15, 18)
+  path(ctx, cx - rx * 0.7, cy + 8, cx + rx * 0.55, cy - 10, 14)
+  path(ctx, cx, cy, cx + rx * 0.15, cy + ry * 0.55, 12)
+
+  const wallLevel = Math.max(1, you.walls)
+  wallRing(ctx, cx, cy, rx, ry, wallLevel, grog, pulse === "walls", t)
+
+  house(ctx, cx - 18, cy - 28, 78 + you.hall * 8, 52 + you.hall * 4, grog ? "#5a4030" : "#d8c4a0", grog ? "#3a2a18" : "#b44532", true, pulse === "hall", t)
+  house(ctx, cx - rx * 0.48, cy - 8, 52, 38, grog ? "#4a3828" : "#cfc0a4", grog ? "#2a2018" : "#8a4030", false, false, t)
+  house(ctx, cx + rx * 0.22, cy - ry * 0.28, 58, 40, grog ? "#4a3828" : "#e0d0b4", grog ? "#2a2018" : "#a04834", false, false, t)
+  house(ctx, cx - rx * 0.22, cy + ry * 0.22, 50, 36, grog ? "#3a2c20" : "#d2c2a6", grog ? "#241810" : "#7a3828", false, false, t)
+  house(ctx, cx + rx * 0.28, cy + ry * 0.18, 46, 34, grog ? "#3a2c20" : "#c8b898", grog ? "#241810" : "#934030", false, false, t)
+
+  church(ctx, cx + rx * 0.38, cy - ry * 0.42, grog, pulse === "shrine" || you.shrine > 0, t)
+  if (you.forge > 0) forge(ctx, cx - rx * 0.42, cy + ry * 0.08, pulse === "forge", t)
+  if (you.yard > 0) yard(ctx, cx + 8, cy + 18, you.yard, grog, pulse === "yard", t)
+  plaza(ctx, cx, cy + 6, grog)
+  if (you.dock > 0) dock(ctx, cx - rx * 0.15, cy + ry * 0.78, you.dock, grog, pulse === "dock", t)
+
+  pine(ctx, cx - rx * 0.7, cy - ry * 0.55, t)
+  pine(ctx, cx + rx * 0.62, cy + ry * 0.42, t + 1)
+  pine(ctx, cx - rx * 0.15, cy - ry * 0.72, t + 2)
+  oak(ctx, w * 0.18, h * 0.72, t)
+  oak(ctx, w * 0.7, h * 0.78, t + 1)
+  oak(ctx, w * 0.86, h * 0.68, t + 2)
+
+  const walkers = Math.min(10, 4 + Math.floor(you.companies.reduce((s, c) => s + c.strength, 0) / 24))
   for (let i = 0; i < walkers; i++) {
-    const ang = t * 0.55 + i
-    const rad = 1.6 + (i % 4) * 0.45
-    const [sx, sy] = project(4.2 + Math.cos(ang) * rad, 5.2 + Math.sin(ang) * rad)
-    villager(ctx, sx, sy, grog, faces[i % Math.max(1, faces.length)], i)
+    const ang = t * 0.45 + i * 0.7
+    const radx = rx * (0.18 + (i % 4) * 0.12)
+    const rady = ry * (0.16 + (i % 3) * 0.1)
+    villager(ctx, cx + Math.cos(ang) * radx, cy + Math.sin(ang) * rady * 0.85, faces[i % faces.length], i)
+  }
+
+  ctx.fillStyle = "rgba(20,16,12,0.18)"
+  ctx.fillRect(0, h * 0.92, w, h * 0.08)
+}
+
+function field(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, grog: boolean) {
+  ctx.fillStyle = grog ? "#6a6230" : "#d2b24a"
+  ctx.fillRect(x, y, w, h)
+  ctx.strokeStyle = grog ? "#8a7a38" : "#e6cc6a"
+  ctx.lineWidth = 1
+  for (let i = 0; i < 8; i++) {
+    ctx.beginPath()
+    ctx.moveTo(x, y + (h / 8) * i)
+    ctx.lineTo(x + w, y + (h / 8) * i + 4)
+    ctx.stroke()
   }
 }
 
-function diamond(ctx: CanvasRenderingContext2D, at: [number, number], tile: number, fill: string) {
-  const [x, y] = at
+function rock(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  ctx.fillStyle = "#8a8478"
   ctx.beginPath()
-  ctx.moveTo(x, y)
-  ctx.lineTo(x + tile * 0.55, y + tile * 0.28)
-  ctx.lineTo(x, y + tile * 0.56)
-  ctx.lineTo(x - tile * 0.55, y + tile * 0.28)
-  ctx.closePath()
-  ctx.fillStyle = fill
+  ctx.ellipse(x, y, r, r * 0.7, 0.3, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = "#b0aaa0"
+  ctx.beginPath()
+  ctx.ellipse(x - r * 0.2, y - r * 0.15, r * 0.4, r * 0.25, 0, 0, Math.PI * 2)
   ctx.fill()
 }
 
-function tree(ctx: CanvasRenderingContext2D, x: number, y: number, grog: boolean, t: number) {
-  ctx.fillStyle = grog ? "#3a2c1c" : "#6a4428"
-  ctx.fillRect(x - 3, y, 6, 16)
-  ctx.fillStyle = grog ? "#2f4630" : "#2f6a38"
+function cave(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.fillStyle = "#6a6458"
   ctx.beginPath()
-  ctx.arc(x, y - 6 + Math.sin(t) * 1.2, 14, 0, Math.PI * 2)
+  ctx.ellipse(x + 30, y + 24, 46, 32, 0, 0, Math.PI * 2)
   ctx.fill()
-  ctx.fillStyle = grog ? "#3d5a3a" : "#3e8a48"
+  ctx.fillStyle = "#1a1410"
   ctx.beginPath()
-  ctx.arc(x - 4, y - 12, 9, 0, Math.PI * 2)
+  ctx.ellipse(x + 30, y + 28, 18, 16, 0, 0, Math.PI * 2)
   ctx.fill()
 }
 
-function ring(
+function path(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number, width: number) {
+  ctx.strokeStyle = "#b08958"
+  ctx.lineWidth = width
+  ctx.lineCap = "round"
+  ctx.beginPath()
+  ctx.moveTo(x1, y1)
+  ctx.lineTo(x2, y2)
+  ctx.stroke()
+}
+
+function wallRing(
   ctx: CanvasRenderingContext2D,
-  project: (x: number, y: number, z?: number) => [number, number],
-  radius: number,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
   level: number,
   grog: boolean,
-  stone: boolean,
   build: boolean,
   t: number,
 ) {
-  const pts: [number, number][] = []
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2
-    pts.push(project(4.2 + Math.cos(a) * radius, 5 + Math.sin(a) * radius))
-  }
+  ctx.strokeStyle = grog ? "#6a6458" : "#cfc6b6"
+  ctx.lineWidth = 16 + level * 2
   ctx.beginPath()
-  pts.forEach((p, i) => i === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]))
-  ctx.closePath()
-  ctx.strokeStyle = stone ? (grog ? "#6a6458" : "#d9d2c4") : (grog ? "#6a5030" : "#8a5a32")
-  ctx.lineWidth = stone ? 10 : 6
+  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2)
   ctx.stroke()
-  pts.forEach((p, i) => {
-    if (!stone && i % 2) return
-    ctx.fillStyle = stone ? (grog ? "#4e493f" : "#efe6d6") : (grog ? "#4a341c" : "#6d4a26")
-    ctx.fillRect(p[0] - 5, p[1] - 16 - level * 2, 10, 18)
-  })
-  if (build) scaffold(ctx, pts[0][0], pts[0][1] - 20, t)
+  ctx.strokeStyle = grog ? "#4e493f" : "#efe6d6"
+  ctx.lineWidth = 4
+  ctx.beginPath()
+  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2)
+  ctx.stroke()
+  const towers = 8
+  for (let i = 0; i < towers; i++) {
+    const a = (i / towers) * Math.PI * 2 - Math.PI / 2
+    tower(ctx, cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, grog, level)
+  }
+  ctx.fillStyle = "#3a2a1c"
+  ctx.fillRect(cx - 16, cy + ry - 10, 32, 22)
+  ctx.fillStyle = "#6a4a28"
+  ctx.fillRect(cx - 12, cy + ry - 6, 24, 18)
+  if (build) scaffold(ctx, cx, cy + ry - 24, t)
+}
+
+function tower(ctx: CanvasRenderingContext2D, x: number, y: number, grog: boolean, level: number) {
+  ctx.fillStyle = grog ? "#4e493f" : "#ddd4c4"
+  ctx.beginPath()
+  ctx.ellipse(x, y, 14, 10, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = grog ? "#3a342c" : "#c4b8a4"
+  ctx.fillRect(x - 12, y - 18 - level * 2, 24, 22 + level * 2)
+  ctx.fillStyle = grog ? "#2a241c" : "#8a4030"
+  ctx.beginPath()
+  ctx.moveTo(x - 14, y - 18 - level * 2)
+  ctx.lineTo(x, y - 30 - level * 2)
+  ctx.lineTo(x + 14, y - 18 - level * 2)
+  ctx.fill()
 }
 
 function house(
   ctx: CanvasRenderingContext2D,
-  project: (x: number, y: number, z?: number) => [number, number],
   x: number,
   y: number,
   bw: number,
   bd: number,
   wall: string,
   roof: string,
+  hall: boolean,
   build: boolean,
   t: number,
-  door: boolean,
 ) {
-  const a = project(x, y)
-  const b = project(x + bw, y)
-  const c = project(x + bw, y + bd)
-  const d = project(x, y + bd)
-  const lift = 28
-  ctx.fillStyle = "rgba(0,0,0,0.2)"
-  ctx.beginPath()
-  ctx.moveTo(a[0], a[1] + 8)
-  ctx.lineTo(b[0], b[1] + 8)
-  ctx.lineTo(c[0], c[1] + 8)
-  ctx.lineTo(d[0], d[1] + 8)
-  ctx.fill()
+  ctx.fillStyle = "rgba(0,0,0,0.22)"
+  ctx.fillRect(x + 4, y + 6, bw, bd)
   ctx.fillStyle = wall
+  ctx.fillRect(x, y, bw, bd)
+  ctx.strokeStyle = "#5a4030"
+  ctx.lineWidth = 2
+  ctx.strokeRect(x, y, bw, bd)
   ctx.beginPath()
-  ctx.moveTo(d[0], d[1])
-  ctx.lineTo(c[0], c[1])
-  ctx.lineTo(c[0], c[1] - lift)
-  ctx.lineTo(d[0], d[1] - lift)
-  ctx.fill()
-  ctx.fillStyle = shade(wall)
-  ctx.beginPath()
-  ctx.moveTo(c[0], c[1])
-  ctx.lineTo(b[0], b[1])
-  ctx.lineTo(b[0], b[1] - lift)
-  ctx.lineTo(c[0], c[1] - lift)
-  ctx.fill()
+  ctx.moveTo(x + bw * 0.5, y)
+  ctx.lineTo(x + bw * 0.5, y + bd)
+  ctx.moveTo(x, y + bd * 0.5)
+  ctx.lineTo(x + bw, y + bd * 0.5)
+  ctx.stroke()
   ctx.fillStyle = roof
   ctx.beginPath()
-  ctx.moveTo(a[0], a[1] - lift)
-  ctx.lineTo(b[0], b[1] - lift)
-  ctx.lineTo((b[0] + c[0]) / 2, (b[1] + c[1]) / 2 - lift - 18)
-  ctx.lineTo((a[0] + d[0]) / 2, (a[1] + d[1]) / 2 - lift - 18)
+  ctx.moveTo(x - 4, y + 4)
+  ctx.lineTo(x + bw * 0.5, y - (hall ? 22 : 16))
+  ctx.lineTo(x + bw + 4, y + 4)
+  ctx.closePath()
   ctx.fill()
-  if (door) {
-    ctx.fillStyle = "#1c140e"
-    ctx.fillRect(c[0] - 16, c[1] - 18, 10, 16)
-  }
-  if (build) scaffold(ctx, c[0], c[1] - lift, t)
+  ctx.fillStyle = "#1c140e"
+  ctx.fillRect(x + bw * 0.42, y + bd - 16, 12, 16)
+  ctx.fillStyle = "#d8c48a"
+  ctx.fillRect(x + 8, y + 10, 8, 8)
+  ctx.fillRect(x + bw - 16, y + 10, 8, 8)
+  if (build) scaffold(ctx, x + bw * 0.5, y - 8, t)
 }
 
-function shade(hex: string) {
-  return hex === "#c4a06a" ? "#a68450" : "#3a3228"
+function church(ctx: CanvasRenderingContext2D, x: number, y: number, grog: boolean, show: boolean, t: number) {
+  if (!show) return
+  ctx.fillStyle = grog ? "#5a564c" : "#e8e0d0"
+  ctx.fillRect(x, y, 36, 48)
+  ctx.fillStyle = grog ? "#3a342c" : "#8a4030"
+  ctx.beginPath()
+  ctx.moveTo(x - 4, y + 4)
+  ctx.lineTo(x + 18, y - 16)
+  ctx.lineTo(x + 40, y + 4)
+  ctx.fill()
+  ctx.fillStyle = grog ? "#4a443c" : "#d8d0c0"
+  ctx.fillRect(x + 12, y - 36, 12, 28)
+  ctx.fillStyle = grog ? "#8a3030" : "#6a3a22"
+  ctx.beginPath()
+  ctx.moveTo(x + 10, y - 36)
+  ctx.lineTo(x + 18, y - 50)
+  ctx.lineTo(x + 26, y - 36)
+  ctx.fill()
+  ctx.fillStyle = grog ? "#e2c07a" : "#c9a15a"
+  ctx.font = "12px Palatino, serif"
+  ctx.fillText(grog ? "x" : "✝", x + 14, y + 28 + Math.sin(t * 2))
 }
 
-function yard(
-  ctx: CanvasRenderingContext2D,
-  project: (x: number, y: number, z?: number) => [number, number],
-  x: number,
-  y: number,
-  level: number,
-  grog: boolean,
-  build: boolean,
-  t: number,
-) {
+function forge(ctx: CanvasRenderingContext2D, x: number, y: number, build: boolean, t: number) {
+  ctx.fillStyle = "#4a4038"
+  ctx.fillRect(x, y, 44, 32)
+  ctx.fillStyle = "#2a2a2a"
+  ctx.fillRect(x + 6, y - 14, 10, 16)
+  ctx.fillStyle = `rgba(255,120,40,${0.55 + Math.sin(t * 8) * 0.25})`
+  ctx.beginPath()
+  ctx.arc(x + 28, y + 16, 7, 0, Math.PI * 2)
+  ctx.fill()
+  if (build) scaffold(ctx, x + 22, y - 8, t)
+}
+
+function yard(ctx: CanvasRenderingContext2D, x: number, y: number, level: number, grog: boolean, build: boolean, t: number) {
   for (let i = 0; i < 2 + level; i++) {
-    const [sx, sy] = project(x + i * 0.45, y)
     ctx.strokeStyle = grog ? "#c4a06a" : "#f2efe6"
     ctx.lineWidth = 2
     ctx.beginPath()
-    ctx.arc(sx, sy + Math.sin(t * 3 + i) * 2, 8, 0, Math.PI * 2)
+    ctx.arc(x + i * 16, y + Math.sin(t * 3 + i) * 2, 8, 0, Math.PI * 2)
     ctx.stroke()
     ctx.fillStyle = "#c4553a"
     ctx.beginPath()
-    ctx.arc(sx, sy, 4, 0, Math.PI * 2)
+    ctx.arc(x + i * 16, y, 4, 0, Math.PI * 2)
     ctx.fill()
   }
-  if (build) scaffold(ctx, project(x, y)[0], project(x, y)[1], t)
+  if (build) scaffold(ctx, x, y, t)
 }
 
-function shrine(
-  ctx: CanvasRenderingContext2D,
-  project: (x: number, y: number, z?: number) => [number, number],
-  x: number,
-  y: number,
-  level: number,
-  grog: boolean,
-  build: boolean,
-  t: number,
-) {
-  const [sx, sy] = project(x, y, 10 + level * 4)
-  ctx.fillStyle = grog ? "#6a6860" : "#efe6d4"
-  ctx.beginPath()
-  ctx.moveTo(sx, sy - 26)
-  ctx.lineTo(sx + 12, sy + 10)
-  ctx.lineTo(sx - 12, sy + 10)
-  ctx.fill()
-  ctx.fillStyle = grog ? "#8a3030" : "#e2c07a"
-  ctx.font = "14px Palatino, serif"
-  ctx.fillText(grog ? "x" : "R", sx - 4, sy + Math.sin(t * 2))
-  if (build) scaffold(ctx, sx, sy - 20, t)
-}
-
-function dock(
-  ctx: CanvasRenderingContext2D,
-  project: (x: number, y: number, z?: number) => [number, number],
-  x: number,
-  y: number,
-  level: number,
-  grog: boolean,
-  build: boolean,
-  t: number,
-) {
-  const [sx, sy] = project(x, y)
-  ctx.fillStyle = grog ? "#24343c" : "#3d7ea6"
-  ctx.beginPath()
-  ctx.ellipse(sx, sy + 10, 34 + level * 4, 14, 0, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.fillStyle = grog ? "#5a4632" : "#8b6240"
-  ctx.fillRect(sx - 18, sy, 40 + level * 6, 8)
-  ctx.fillStyle = grog ? "#3a2a22" : "#6d4c32"
-  ctx.beginPath()
-  ctx.moveTo(sx + 8, sy - 10 + Math.sin(t) * 2)
-  ctx.lineTo(sx + 36, sy)
-  ctx.lineTo(sx + 8, sy + 6)
-  ctx.fill()
-  if (build) scaffold(ctx, sx, sy - 16, t)
-}
-
-function plaza(
-  ctx: CanvasRenderingContext2D,
-  project: (x: number, y: number, z?: number) => [number, number],
-  x: number,
-  y: number,
-  grog: boolean,
-) {
-  const [sx, sy] = project(x, y)
+function plaza(ctx: CanvasRenderingContext2D, x: number, y: number, grog: boolean) {
   ctx.fillStyle = grog ? "#3a342c" : "#c8b49a"
   ctx.beginPath()
-  ctx.ellipse(sx, sy, 22, 10, 0, 0, Math.PI * 2)
+  ctx.ellipse(x, y, 28, 16, 0, 0, Math.PI * 2)
   ctx.fill()
-  ctx.fillStyle = grog ? "#6a3030" : "#8ec4d8"
+  ctx.fillStyle = grog ? "#6a6860" : "#d8d0c4"
   ctx.beginPath()
-  ctx.arc(sx, sy - 4, 6, 0, Math.PI * 2)
+  ctx.arc(x, y - 2, 8, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = grog ? "#6a3030" : "#4a88a8"
+  ctx.beginPath()
+  ctx.arc(x, y - 2, 5, 0, Math.PI * 2)
   ctx.fill()
 }
 
-function villager(ctx: CanvasRenderingContext2D, x: number, y: number, grog: boolean, face: HTMLImageElement | undefined, n: number) {
-  ctx.fillStyle = "rgba(0,0,0,0.3)"
+function dock(ctx: CanvasRenderingContext2D, x: number, y: number, level: number, grog: boolean, build: boolean, t: number) {
+  ctx.fillStyle = grog ? "#24343c" : "#3d7ea6"
   ctx.beginPath()
-  ctx.ellipse(x, y + 10, 7, 3, 0, 0, Math.PI * 2)
+  ctx.ellipse(x, y + 10, 40 + level * 4, 14, 0, 0, Math.PI * 2)
   ctx.fill()
-  ctx.fillStyle = grog ? "#6a3a28" : (n % 2 ? "#7d2a2a" : "#2d4a6a")
-  ctx.fillRect(x - 5, y - 6, 10, 14)
+  ctx.fillStyle = grog ? "#5a4632" : "#8b6240"
+  ctx.fillRect(x - 18, y, 44 + level * 6, 8)
+  ctx.fillStyle = grog ? "#3a2a22" : "#6d4c32"
   ctx.beginPath()
-  ctx.arc(x, y - 10, 6, 0, Math.PI * 2)
-  ctx.fillStyle = "#e6c2a0"
+  ctx.moveTo(x + 8, y - 10 + Math.sin(t) * 2)
+  ctx.lineTo(x + 36, y)
+  ctx.lineTo(x + 8, y + 6)
+  ctx.fill()
+  if (build) scaffold(ctx, x, y - 16, t)
+}
+
+function pine(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
+  ctx.fillStyle = "#5a3a22"
+  ctx.fillRect(x - 3, y, 6, 14)
+  ctx.fillStyle = "#2a4a28"
+  ctx.beginPath()
+  ctx.moveTo(x, y - 28 + Math.sin(t) * 1.2)
+  ctx.lineTo(x + 14, y + 4)
+  ctx.lineTo(x - 14, y + 4)
+  ctx.fill()
+}
+
+function oak(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
+  ctx.fillStyle = "#6a4428"
+  ctx.fillRect(x - 3, y, 6, 16)
+  ctx.fillStyle = "#2f6a38"
+  ctx.beginPath()
+  ctx.arc(x, y - 8 + Math.sin(t) * 1.2, 16, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = "#3e8a48"
+  ctx.beginPath()
+  ctx.arc(x - 6, y - 14, 10, 0, Math.PI * 2)
+  ctx.fill()
+}
+
+function villager(ctx: CanvasRenderingContext2D, x: number, y: number, face: HTMLImageElement | undefined, n: number) {
+  ctx.fillStyle = "rgba(0,0,0,0.35)"
+  ctx.beginPath()
+  ctx.ellipse(x, y + 16, 10, 4, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = n % 2 ? "#3a2a1c" : "#2a241c"
+  ctx.beginPath()
+  ctx.ellipse(x, y + 14, 9, 3.5, 0, 0, Math.PI * 2)
   ctx.fill()
   if (face && face.complete && face.naturalWidth) {
-    ctx.save()
-    ctx.beginPath()
-    ctx.arc(x, y - 10, 6, 0, Math.PI * 2)
-    ctx.clip()
-    ctx.drawImage(face, x - 6, y - 16, 12, 12)
-    ctx.restore()
+    const h = 52
+    const w = h * (face.naturalWidth / face.naturalHeight)
+    ctx.drawImage(face, x - w / 2, y - h + 16, w, h)
   }
 }
 
@@ -364,4 +424,3 @@ function scaffold(ctx: CanvasRenderingContext2D, x: number, y: number, t: number
   ctx.fillStyle = `rgba(226,192,122,${0.3 + Math.sin(t * 8) * 0.2})`
   ctx.fillRect(x - 30, y + 30, 60, 4)
 }
-

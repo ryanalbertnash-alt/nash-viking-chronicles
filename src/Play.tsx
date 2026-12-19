@@ -20,6 +20,8 @@ import { DRIVE_REPORTS, REPORT_INFO, REPORT_TYPES, reportDistance, reportSpeech 
 import type { NavPlan } from "@/shared/nav.ts"
 import { matchName, parseCommand } from "@/shared/voice.ts"
 import { apiUrl, isNativeApp } from "@/native.ts"
+import { publishCarPlayNav } from "@/carplay.ts"
+import { carPlaySnapshot } from "@/shared/carplay.ts"
 import { useSession } from "@/session"
 import { canListen, listenOnce, onCaption, setVoiceFaction, speak, startAmbient, unlockSpeech } from "@/speech"
 
@@ -129,6 +131,27 @@ function Board({
     setMusicScene(locked ? "march" : "village")
     setMusicBattle(!!battle && !locked)
   }, [locked, battle])
+
+  useEffect(() => {
+    const alongNow = nav ? projectRoute(nav.coords, pos.lat, pos.lng) : null
+    const turn = nav && alongNow ? nav.steps.find((s) => s.at > alongNow.along + 30) : null
+    const dest = nav?.steps.at(-1)
+    const etaNow = nav && alongNow ? Math.max(1, Math.round((nav.seconds * Math.max(0, 1 - alongNow.along / Math.max(nav.meters, 1))) / 60)) : null
+    publishCarPlayNav(carPlaySnapshot({
+      lat: pos.lat,
+      lng: pos.lng,
+      heading: pos.heading,
+      speed,
+      destination: nav?.label ?? null,
+      destLat: dest?.lat ?? null,
+      destLng: dest?.lng ?? null,
+      route: nav?.coords ?? [],
+      nextSay: turn?.say ?? null,
+      nextMeters: turn && alongNow ? Math.max(0, turn.at - alongNow.along) : null,
+      etaMin: etaNow,
+      rerouting: Boolean(nav && alongNow && alongNow.off > 140),
+    }))
+  }, [pos.lat, pos.lng, pos.heading, speed, nav])
 
   useEffect(() => {
     onCaption(setCaption)

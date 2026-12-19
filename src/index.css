@@ -504,6 +504,10 @@ select.arm { width: 100%; min-height: 40px; font-size: 16px; background: #120e0b
 .mount-token .bob { position: relative; width: 32px; height: 24px; }
 .mount-token .beast { width: 32px; height: 20px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.75)); }
 .mount-token .face { position: absolute; left: 14px; top: 0; width: 9px; height: 9px; border-radius: 50%; object-fit: cover; border: 1px solid var(--gold); }
+.mount-token.painted { width: 28px; }
+.mount-token.painted .bob { width: 28px; height: 36px; }
+.mount-token .standee { width: 26px; height: 32px; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 1px 1px rgba(0,0,0,.85)); }
+.mount-token .base { display: block; width: 16px; height: 5px; margin: -3px auto 0; border-radius: 50%; background: #1a1410; box-shadow: 0 0 0 1px #c9a15a; }
 .dest-search { display: flex; gap: 6px; pointer-events: auto; margin-top: 6px; }
 .dest-search input {
   flex: 1;
